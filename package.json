@@ -1,0 +1,14 @@
+{
+  "name": "source-tracking",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scan GitHub/GitLab repositories for security issues, build container images, and scan them.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  }
+}
