@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import pkg from '@/package.json';
 import { config, STAGES, STAGE_LABELS } from '@/lib/config';
 import { dockerHealth } from '@/lib/docker';
 import { queueDepth } from '@/lib/pipeline';
@@ -19,6 +20,6 @@ export async function GET() {
       github: Boolean(config.githubToken),
       gitlab: Boolean(config.gitlabToken),
     },
-    version: '2.0.0',
+    version: pkg.version,
   });
 }

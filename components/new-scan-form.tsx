@@ -1,21 +1,33 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, ScanSearch } from 'lucide-react'
 import { toast } from 'sonner'
+import { GithubIcon, GitlabIcon } from '@/components/brand'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle,
+} from '@/components/ui/card'
+import {
+  Combobox, ComboboxCollection, ComboboxContent, ComboboxEmpty, ComboboxGroup,
+  ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxList,
+} from '@/components/ui/combobox'
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog'
 import {
   Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet,
 } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import {
   InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput,
 } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api } from '@/lib/api-client'
+import { authClient } from '@/lib/auth-client'
+import type { RepoCheck, RepoItem } from '@/lib/types'
 
 type Mode = 'quick' | 'standard' | 'full'
 
@@ -25,8 +37,15 @@ const MODES: { id: Mode; title: string; desc: string }[] = [
   { id: 'full', title: 'เต็มรูปแบบ', desc: 'ทั้งหมด + build + image scan' },
 ]
 
-export function NewScanForm() {
+const STATUS_STYLE = {
+  pass: { variant: 'default' as const, label: 'ผ่าน' },
+  warn: { variant: 'secondary' as const, label: 'ต้องตรวจสอบ' },
+  fail: { variant: 'destructive' as const, label: 'ไม่ผ่าน' },
+}
+
+export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'gitlab')[] }) {
   const router = useRouter()
+  const [repos, setRepos] = useState<RepoItem[]>([])
   const [repoUrl, setRepoUrl] = useState('')
   const [ref, setRef] = useState('')
   const [mode, setMode] = useState<Mode>('standard')
@@ -35,12 +54,58 @@ export function NewScanForm() {
   const [showToken, setShowToken] = useState(false)
   const [pending, setPending] = useState(false)
 
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault()
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [check, setCheck] = useState<RepoCheck | null>(null)
+  const [checkError, setCheckError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    api.repos().then((data) => {
+      if (!cancelled) setRepos(data.repos)
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  const groups = [
+    { value: 'github', label: 'GitHub', items: repos.filter((r) => r.provider === 'github').map((r) => r.fullName) },
+    { value: 'gitlab', label: 'GitLab', items: repos.filter((r) => r.provider === 'gitlab').map((r) => r.fullName) },
+  ].filter((g) => g.items.length > 0)
+
+  const selectedName = repos.find((r) => r.url === repoUrl)?.fullName ?? null
+
+  async function runCheck(overrideToken?: string) {
+    setChecking(true)
+    setCheckError(null)
+    setCheck(null)
+    try {
+      const result = await api.checkRepo({
+        repoUrl,
+        token: overrideToken?.trim() || token.trim() || undefined,
+      })
+      setCheck(result)
+    } catch (e: any) {
+      setCheckError(e?.message || 'ตรวจสอบความพร้อมไม่สำเร็จ')
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  function openCheck() {
+    setDialogOpen(true)
+    runCheck()
+  }
+
+  async function handleOAuth(provider: 'github' | 'gitlab') {
+    const { error } = await authClient.signIn.social({ provider, callbackURL: '/new' })
+    if (error) toast.error(`เชื่อมต่อ ${provider} ไม่สำเร็จ`)
+  }
+
+  async function startScan() {
     setPending(true)
     try {
       const { scan } = await api.createScan({
-        repoUrl: repoUrl.trim(),
+        repoUrl,
         ref: ref.trim() || null,
         mode,
         dockerfile: dockerfile.trim() || null,
@@ -55,124 +120,235 @@ export function NewScanForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <Card>
-        <CardHeader>
-          <CardTitle>รายละเอียดการสแกน</CardTitle>
-          <CardDescription>วาง URL ของ GitHub หรือ GitLab แล้วเลือกความลึกของการตรวจสอบ</CardDescription>
-        </CardHeader>
+    <>
+      <form onSubmit={(event) => { event.preventDefault(); openCheck() }}>
+        <Card>
+          <CardHeader>
+            <CardTitle>รายละเอียดการสแกน</CardTitle>
+            <CardDescription>เลือก repository จากบัญชีที่เชื่อมไว้ หรือวาง URL แล้วกดตรวจสอบก่อนเริ่มสแกน</CardDescription>
+          </CardHeader>
 
-        <CardContent>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="repoUrl">Repository URL</FieldLabel>
-              <Input
-                id="repoUrl"
-                type="url"
-                required
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="https://github.com/owner/repo หรือ https://gitlab.com/group/repo"
-                value={repoUrl}
-                onChange={(e) => setRepoUrl(e.target.value)}
-              />
-              <FieldDescription>
-                รองรับ GitHub และ GitLab (รวม subgroup) — repository ต้องเข้าถึงได้ หรือเชื่อมต่อบัญชีไว้แล้ว
-              </FieldDescription>
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor="ref">
-                Branch / Tag <span className="font-normal text-muted-foreground">ไม่บังคับ</span>
-              </FieldLabel>
-              <Input
-                id="ref"
-                placeholder="main"
-                autoComplete="off"
-                spellCheck={false}
-                value={ref}
-                onChange={(e) => setRef(e.target.value)}
-              />
-            </Field>
-
-            <FieldSet>
-              <FieldLegend>ระดับการสแกน</FieldLegend>
-              <ToggleGroup
-                value={[mode]}
-                onValueChange={(value) => {
-                  if (value[0]) setMode(value[0] as Mode)
-                }}
-                variant="outline"
-                spacing={2}
-                className="w-full"
-              >
-                {MODES.map((m) => (
-                  <ToggleGroupItem key={m.id} value={m.id} className="h-auto flex-1 flex-col items-start gap-1 px-3 py-2.5">
-                    <span className="font-medium">{m.title}</span>
-                    <span className="font-mono text-xs text-muted-foreground">{m.desc}</span>
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </FieldSet>
-
-            {mode === 'full' ? (
-              <Field>
-                <FieldLabel htmlFor="dockerfile">
-                  Dockerfile <span className="font-normal text-muted-foreground">ไม่บังคับ</span>
-                </FieldLabel>
-                <Input
-                  id="dockerfile"
-                  placeholder="Dockerfile"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={dockerfile}
-                  onChange={(e) => setDockerfile(e.target.value)}
-                />
-                <FieldDescription>ปล่อยว่างเพื่อตรวจหาอัตโนมัติ</FieldDescription>
-              </Field>
-            ) : null}
-          </FieldGroup>
-
-          <details className="mt-6 border-t pt-4 text-sm">
-            <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-              ใช้ Personal Access Token ด้วยตัวเอง
-            </summary>
-            <Field className="mt-4">
-              <FieldLabel htmlFor="token">Personal Access Token</FieldLabel>
-              <InputGroup>
-                <InputGroupInput
-                  id="token"
-                  type={showToken ? 'text' : 'password'}
-                  placeholder="github_pat_… / glpat-…"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    type="button"
-                    size="icon-xs"
-                    aria-label={showToken ? 'ซ่อน token' : 'แสดง token'}
-                    onClick={() => setShowToken((v) => !v)}
+          <CardContent>
+            <FieldGroup>
+              {groups.length > 0 ? (
+                <Field>
+                  <FieldLabel htmlFor="repoPicker">Repository ที่เชื่อมไว้</FieldLabel>
+                  <Combobox
+                    items={groups}
+                    value={selectedName}
+                    onValueChange={(value) => {
+                      const found = repos.find((r) => r.fullName === value)
+                      if (found) setRepoUrl(found.url)
+                    }}
                   >
-                    {showToken ? <EyeOff /> : <Eye />}
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
-              <FieldDescription>token จะถูกใช้เฉพาะตอน clone และไม่ถูกบันทึก</FieldDescription>
-            </Field>
-          </details>
-        </CardContent>
+                    <ComboboxInput
+                      id="repoPicker"
+                      placeholder="ค้นหา repository…"
+                      autoComplete="off"
+                    />
+                    <ComboboxContent>
+                      <ComboboxEmpty>ไม่พบ repository</ComboboxEmpty>
+                      <ComboboxList>
+                        {(group) => (
+                          <ComboboxGroup key={group.value} items={group.items}>
+                            <ComboboxLabel>{group.label}</ComboboxLabel>
+                            <ComboboxCollection>
+                              {(item: string) => (
+                                <ComboboxItem key={item} value={item}>{item}</ComboboxItem>
+                              )}
+                            </ComboboxCollection>
+                          </ComboboxGroup>
+                        )}
+                      </ComboboxList>
+                    </ComboboxContent>
+                  </Combobox>
+                  <FieldDescription>แสดงเฉพาะ repository ที่บัญชีที่เชื่อมไว้เข้าถึงได้</FieldDescription>
+                </Field>
+              ) : null}
 
-        <CardFooter className="flex-wrap gap-3">
-          <Button type="submit" disabled={pending}>
-            {pending ? <Spinner data-icon="inline-start" /> : <ScanSearch data-icon="inline-start" aria-hidden="true" />}
-            เริ่มสแกน
-          </Button>
-          <span className="text-xs text-muted-foreground">สแกนจะทำงานเบื้องหลัง</span>
-        </CardFooter>
-      </Card>
-    </form>
+              <Field>
+                <FieldLabel htmlFor="repoUrl">หรือวาง Repository URL</FieldLabel>
+                <InputGroup>
+                  <InputGroupInput
+                    id="repoUrl"
+                    type="url"
+                    required
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="https://github.com/owner/repo หรือ https://gitlab.com/group/repo"
+                    value={repoUrl}
+                    onChange={(e) => setRepoUrl(e.target.value)}
+                  />
+                </InputGroup>
+                <FieldDescription>รองรับ GitHub, GitLab และ self-hosted (subgroup ได้)</FieldDescription>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="ref">
+                  Branch / Tag <span className="font-normal text-muted-foreground">ไม่บังคับ</span>
+                </FieldLabel>
+                <InputGroup>
+                  <InputGroupInput
+                    id="ref"
+                    placeholder="main"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={ref}
+                    onChange={(e) => setRef(e.target.value)}
+                  />
+                </InputGroup>
+              </Field>
+
+              <FieldSet>
+                <FieldLegend>ระดับการสแกน</FieldLegend>
+                <ToggleGroup
+                  value={[mode]}
+                  onValueChange={(value) => { if (value[0]) setMode(value[0] as Mode) }}
+                  variant="outline"
+                  spacing={2}
+                  className="w-full"
+                >
+                  {MODES.map((m) => (
+                    <ToggleGroupItem key={m.id} value={m.id} className="h-auto flex-1 flex-col items-start gap-1 px-3 py-2.5">
+                      <span className="font-medium">{m.title}</span>
+                      <span className="font-mono text-xs text-muted-foreground">{m.desc}</span>
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </FieldSet>
+
+              {mode === 'full' ? (
+                <Field>
+                  <FieldLabel htmlFor="dockerfile">
+                    Dockerfile <span className="font-normal text-muted-foreground">ไม่บังคับ</span>
+                  </FieldLabel>
+                  <InputGroup>
+                    <InputGroupInput
+                      id="dockerfile"
+                      placeholder="Dockerfile"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={dockerfile}
+                      onChange={(e) => setDockerfile(e.target.value)}
+                    />
+                  </InputGroup>
+                  <FieldDescription>ปล่อยว่างเพื่อตรวจหาอัตโนมัติ</FieldDescription>
+                </Field>
+              ) : null}
+            </FieldGroup>
+          </CardContent>
+
+          <CardFooter className="flex-wrap gap-3">
+            <Button type="submit" disabled={!repoUrl.trim()}>
+              <ScanSearch data-icon="inline-start" aria-hidden="true" />
+              ตรวจสอบและเริ่มสแกน
+            </Button>
+            <span className="text-xs text-muted-foreground">ระบบจะเช็คความพร้อมก่อนเริ่มสแกน</span>
+          </CardFooter>
+        </Card>
+      </form>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>ตรวจสอบความพร้อมของ repository</DialogTitle>
+            <DialogDescription className="truncate font-mono">{repoUrl}</DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-3 py-2">
+            {checking ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Spinner className="size-4" /> กำลังตรวจสอบกับ provider…
+              </div>
+            ) : null}
+            {checkError ? (
+              <p className="text-sm text-destructive">{checkError}</p>
+            ) : null}
+            {check ? (
+              <>
+                <ul className="flex flex-col gap-2">
+                  {Object.entries(check.checks).map(([key, value]) => (
+                    <li key={key} className="flex items-start justify-between gap-3 rounded-md border p-3">
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="text-sm font-medium">{CHECK_LABELS[key] || key}</span>
+                        <span className="text-xs text-muted-foreground">{value.message}</span>
+                      </div>
+                      <Badge variant={STATUS_STYLE[value.status].variant}>
+                        {STATUS_STYLE[value.status].label}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+
+                {check.needsAuth ? (
+                  <div className="flex flex-col gap-3 rounded-md border border-dashed p-3">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-sm font-medium">ต้องยืนยันตัวตนก่อนสแกน</span>
+                      <span className="text-xs text-muted-foreground">เลือกเชื่อมต่อด้วย OAuth หรือใส่ Personal Access Token</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {oauthProviders.map((provider) => (
+                        <Button
+                          key={provider}
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleOAuth(provider)}
+                        >
+                          {provider === 'gitlab' ? <GitlabIcon data-icon="inline-start" /> : <GithubIcon data-icon="inline-start" />}
+                          OAuth ด้วย {provider === 'gitlab' ? 'GitLab' : 'GitHub'}
+                        </Button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <InputGroup>
+                        <InputGroupInput
+                          type={showToken ? 'text' : 'password'}
+                          placeholder="github_pat_… / glpat-…"
+                          autoComplete="off"
+                          spellCheck={false}
+                          value={token}
+                          onChange={(e) => setToken(e.target.value)}
+                        />
+                        <InputGroupAddon align="inline-end">
+                          <InputGroupButton
+                            type="button"
+                            size="icon-xs"
+                            aria-label={showToken ? 'ซ่อน token' : 'แสดง token'}
+                            onClick={() => setShowToken((v) => !v)}
+                          >
+                            {showToken ? <EyeOff /> : <Eye />}
+                          </InputGroupButton>
+                        </InputGroupAddon>
+                      </InputGroup>
+                      <Button type="button" variant="secondary" onClick={() => runCheck(token)} disabled={!token.trim() || checking}>
+                        ตรวจใหม่
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+              ยกเลิก
+            </Button>
+            <Button type="button" onClick={startScan} disabled={!check?.ready || pending}>
+              {pending ? <Spinner data-icon="inline-start" /> : <ScanSearch data-icon="inline-start" aria-hidden="true" />}
+              เริ่มสแกน
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
+}
+
+const CHECK_LABELS: Record<string, string> = {
+  reachable: 'การติดต่อ provider',
+  authentication: 'การยืนยันตัวตน',
+  permission: 'สิทธิ์เข้าถึง repository',
+  visibility: 'visibility ของ repository',
 }

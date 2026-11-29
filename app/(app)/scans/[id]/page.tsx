@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription,
 } from '@/components/ui/empty'
+import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/lib/api-client'
@@ -31,6 +32,16 @@ const CATEGORIES = [
   { value: 'image', label: 'Container' },
 ] as const
 
+const STAGE_LABELS: Record<string, string> = {
+  prepare: 'เตรียม checkout',
+  secrets: 'ตรวจ secret',
+  sast: 'วิเคราะห์โค้ด',
+  dependencies: 'ตรวจ dependency',
+  misconfig: 'ตรวจการตั้งค่า',
+  build: 'build container',
+  image: 'สแกน image',
+}
+
 function fileUrl(repoUrl: string, sha: string | null, file: string | null, line: number | null) {
   if (!file) return null
   const base = repoUrl.replace(/\.git$/, '')
@@ -45,19 +56,22 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
 
   const [scan, setScan] = useState<Scan | null>(null)
   const [findings, setFindings] = useState<Finding[]>([])
+  const [events, setEvents] = useState<{ id: number; ts: string; message: string; level: string }[]>([])
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
     const load = async () => {
       try {
-        const [{ scan: fresh }, found] = await Promise.all([
+        const [{ scan: fresh }, found, log] = await Promise.all([
           api.scan(id),
           api.findings(id, { limit: 500 }),
+          api.events(id),
         ])
         if (cancelled) return
         setScan(fresh)
         setFindings(found.findings)
+        setEvents(log.events)
       } catch (e: any) {
         if (!cancelled) setError(e?.message || 'โหลดผลการสแกนไม่สำเร็จ')
       }
@@ -67,6 +81,37 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
       cancelled = true
     }
   }, [id])
+
+  // A scan runs in the background: follow the SSE stream and also poll as a
+  // fallback so progress is visible even if the stream is buffered by a proxy.
+  const active = scan?.status === 'queued' || scan?.status === 'running'
+  useEffect(() => {
+    if (!active) return
+    let cancelled = false
+    const refresh = async () => {
+      try {
+        const [{ scan: fresh }, found, log] = await Promise.all([
+          api.scan(id),
+          api.findings(id, { limit: 500 }),
+          api.events(id),
+        ])
+        if (cancelled) return
+        setScan(fresh)
+        setFindings(found.findings)
+        setEvents(log.events)
+      } catch {
+        /* transient — the next tick or SSE message will retry */
+      }
+    }
+    const stream = new EventSource(`/api/scans/${id}/stream`)
+    stream.onmessage = refresh
+    const timer = setInterval(refresh, 2500)
+    return () => {
+      cancelled = true
+      stream.close()
+      clearInterval(timer)
+    }
+  }, [id, active])
 
   async function handleDelete() {
     try {
@@ -143,6 +188,30 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
             <span>สแกน {timeAgo(scan.finished_at || scan.created_at)}</span>
           </div>
         </div>
+
+        {active ? (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                <Spinner className="size-4" />
+                กำลังสแกน · {STAGE_LABELS[scan.stage || ''] || scan.stage || 'เริ่มต้น'}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <Progress value={scan.progress || 0} className="flex-1" />
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">{scan.progress ?? 0}%</span>
+              </div>
+              {events.length > 0 ? (
+                <ul className="flex max-h-32 flex-col gap-1 overflow-y-auto font-mono text-xs text-muted-foreground">
+                  {events.slice(-6).map((e) => (
+                    <li key={e.id} className="truncate">· {e.message}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : null}
 
         <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
           <Card>

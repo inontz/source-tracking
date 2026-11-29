@@ -78,6 +78,18 @@ bun run start      # หรือรัน standalone: bun .next/standalone/serv
 
 รายละเอียดเพิ่มเติมดูที่ [docs/auth.md](docs/auth.md)
 
+## สแกน repository
+
+หน้า **สแกนใหม่** จะแสดง combobox แบบแบ่งกลุ่ม (GitHub / GitLab) สำหรับ repository ที่บัญชีที่เชื่อมไว้เข้าถึงได้ ถ้าไม่มีบัญชีเชื่อมไว้หรือต้องการ repo อื่น ให้วาง URL ลงช่องกรอกเองได้
+
+กด **ตรวจสอบและเริ่มสแกน** จะมี Dialog ขึ้นมาเช็คความพร้อมก่อนเริ่มจริง:
+
+- ติดต่อ provider, การยืนยันตัวตน, สิทธิ์เข้าถึง, และ visibility ของ repository
+- ถ้าไม่มีการยืนยันตัวตน เลือกได้ระหว่าง OAuth (ตาม provider ที่ตั้งค่าใน `.env`) หรือใส่ Personal Access Token แล้วกด "ตรวจใหม่"
+- ปุ่ม **เริ่มสแกน** จะเปิดก็ต่อเมื่อผ่านการตรวจสอบ
+
+ระหว่างที่สแกนอยู่ หน้ารายงานจะอัปเดต progress แบบ realtime ผ่าน SSE (และมี polling สำรอง)
+
 ## รันบน Docker
 
 ```bash
@@ -262,6 +274,8 @@ token ที่กรอกมากับคำขอ → OAuth ที่เช
 | Method | Path | คำอธิบาย |
 | --- | --- | --- |
 | `GET` | `/api/health` | สถานะเซิร์ฟเวอร์ + Docker host + OAuth ที่ตั้งไว้ |
+| `GET` | `/api/repos` | repository ที่บัญชีที่ล็อกอินเข้าถึงได้ (แบ่งตาม provider) |
+| `POST` | `/api/repos/check` | ตรวจสอบความพร้อมก่อนสแกน `{ repoUrl, token? }` |
 | `GET` | `/api/connections` | บัญชีที่เชื่อมไว้ใน session นี้ |
 | `DELETE` | `/api/connections/:provider` | ยกเลิกการเชื่อมต่อ |
 | `POST` | `/api/logout` | ลบ session และทุก connection |

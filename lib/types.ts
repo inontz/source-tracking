@@ -98,3 +98,36 @@ export type SessionUser = {
   email: string;
   image?: string | null;
 };
+
+/** A repository listed for the signed-in user by /api/repos. */
+export type RepoItem = {
+  fullName: string;
+  owner: string;
+  name: string;
+  private: boolean;
+  url: string;
+  provider: 'github' | 'gitlab';
+  defaultBranch: string | null;
+  updatedAt: string | null;
+};
+
+export type RepoCheckStatus = 'pass' | 'warn' | 'fail';
+
+/** Result of the pre-scan readiness check (no credentials are returned). */
+export type RepoCheck = {
+  repo: {
+    fullName: string;
+    provider: 'github' | 'gitlab';
+    host: string;
+    url: string;
+  };
+  checks: {
+    reachable: { status: RepoCheckStatus; message: string };
+    authentication: { status: RepoCheckStatus; source: string; message: string };
+    permission: { status: RepoCheckStatus; message: string };
+    visibility: { status: RepoCheckStatus; message: string };
+  };
+  ready: boolean;
+  needsAuth: boolean;
+  error?: string;
+};

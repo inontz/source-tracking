@@ -1,5 +1,5 @@
 import type {
-  Scan, DashboardData, ConnectionsResponse, HealthResponse, Finding, Stats,
+  Scan, DashboardData, ConnectionsResponse, HealthResponse, Finding, Stats, RepoItem, RepoCheck,
 } from './types';
 
 async function get<T>(path: string): Promise<T> {
@@ -45,6 +45,12 @@ export const api = {
     return get<{ findings: Finding[]; total: number; stats: Stats | null }>(`/api/scans/${id}/findings?${p}`);
   },
   events: (id: string) => get<{ events: { id: number; ts: string; level: string; stage: string | null; message: string }[] }>(`/api/scans/${id}/events`),
+
+  repos: (q = '') => get<{ repos: RepoItem[]; accounts: { provider: string }[]; reason?: string }>(
+    `/api/repos${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+  ),
+  checkRepo: (body: { repoUrl: string; token?: string }) =>
+    send<RepoCheck>('/api/repos/check', 'POST', body),
 
   connections: () => get<ConnectionsResponse>('/api/connections'),
   disconnect: (provider: string) => send<{ ok: boolean }>(`/api/connections?provider=${provider}`, 'DELETE'),
