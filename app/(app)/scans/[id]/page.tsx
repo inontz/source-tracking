@@ -16,6 +16,7 @@ import {
   Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription,
 } from '@/components/ui/empty'
 import { Progress } from '@/components/ui/progress'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/lib/api-client'
@@ -137,8 +138,10 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
 
   if (!scan) {
     return (
-      <div className="grid min-h-dvh place-items-center">
-        <Spinner className="size-6 text-muted-foreground" />
+      <div className="flex w-full flex-col gap-4">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-64 w-full" />
       </div>
     )
   }
@@ -292,7 +295,7 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
       <section className="flex min-w-0 flex-col gap-4">
         <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">สิ่งที่พบ</h2>
         <Tabs defaultValue="all">
-          <TabsList className="max-w-full overflow-x-auto">
+          <TabsList className="flex max-w-full flex-nowrap overflow-x-auto">
             {CATEGORIES.map((c) => (
               <TabsTrigger key={c.value} value={c.value}>
                 {c.label}

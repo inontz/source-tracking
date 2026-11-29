@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { parseRepoUrl, InvalidRepoError } from '@/lib/repo';
 import { validateToken } from '@/lib/auth';
-import { getAuth, getAccountToken } from '@/lib/better-auth';
+import { getAuth, getAccountToken, listAccounts } from '@/lib/better-auth';
 import { getSessionConnection, freshAccessToken } from '@/lib/connections';
 import { sessionId } from '@/lib/session';
 import { config } from '@/lib/config';
@@ -62,6 +62,21 @@ export async function POST(request: Request) {
   }
 
   const def = providerDef(repo.provider, repo.host, repo.scheme === 'http' ? 'http' : 'https');
+
+  // If OAuth login was not used, derive the OAuth base URL from the repository
+  // host the visitor typed instead of the provider's global default instance.
+  const authSession = await getAuth().api.getSession({ headers: request.headers }).catch(() => null);
+  const linked = authSession?.user?.id
+    ? (await listAccounts(authSession.user.id)).find((a) => a.provider === repo.provider)
+    : null;
+  const oauth = {
+    provider: repo.provider,
+    host: def.host,
+    baseUrl: def.baseUrl,
+    configured: def.configured,
+    url: `/api/connect/${repo.provider}/start?instance=${encodeURIComponent(def.host)}`,
+    viaLogin: Boolean(linked),
+  };
   const apiBase = repo.provider === 'github'
     ? (repo.host === 'github.com' ? 'https://api.github.com' : `${def.baseUrl}/api/v3`)
     : `${def.baseUrl}/api/v4`;
@@ -131,6 +146,7 @@ export async function POST(request: Request) {
     checks: { reachable, authentication, permission, visibility: visibilityCheck },
     ready: canRead,
     needsAuth: !canRead && (source === 'none' || status === 401),
+    oauth: oauth.configured ? oauth : null,
   } satisfies RepoCheck);
 }
 

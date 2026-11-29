@@ -129,5 +129,14 @@ export type RepoCheck = {
   };
   ready: boolean;
   needsAuth: boolean;
+  /** OAuth option derived from the repo host when OAuth login was not used. */
+  oauth: {
+    provider: 'github' | 'gitlab';
+    host: string;
+    baseUrl: string;
+    configured: boolean;
+    url: string;
+    viaLogin: boolean;
+  } | null;
   error?: string;
 };

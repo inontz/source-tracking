@@ -23,13 +23,15 @@ import {
 import {
   InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput,
 } from '@/components/ui/input-group'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api } from '@/lib/api-client'
-import { authClient } from '@/lib/auth-client'
 import type { RepoCheck, RepoItem } from '@/lib/types'
 
 type Mode = 'quick' | 'standard' | 'full'
+type StepKey = keyof RepoCheck['checks']
+const STEPS: StepKey[] = ['reachable', 'authentication', 'permission', 'visibility']
 
 const MODES: { id: Mode; title: string; desc: string }[] = [
   { id: 'quick', title: 'เร็ว', desc: 'secrets · SAST' },
@@ -43,9 +45,17 @@ const STATUS_STYLE = {
   fail: { variant: 'destructive' as const, label: 'ไม่ผ่าน' },
 }
 
-export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'gitlab')[] }) {
+const CHECK_LABELS: Record<StepKey, string> = {
+  reachable: 'การติดต่อ provider',
+  authentication: 'การยืนยันตัวตน',
+  permission: 'สิทธิ์เข้าถึง repository',
+  visibility: 'visibility ของ repository',
+}
+
+export function NewScanForm() {
   const router = useRouter()
   const [repos, setRepos] = useState<RepoItem[]>([])
+  const [loadingRepos, setLoadingRepos] = useState(true)
   const [repoUrl, setRepoUrl] = useState('')
   const [ref, setRef] = useState('')
   const [mode, setMode] = useState<Mode>('standard')
@@ -58,12 +68,14 @@ export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'g
   const [checking, setChecking] = useState(false)
   const [check, setCheck] = useState<RepoCheck | null>(null)
   const [checkError, setCheckError] = useState<string | null>(null)
+  const [revealed, setRevealed] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    api.repos().then((data) => {
-      if (!cancelled) setRepos(data.repos)
-    }).catch(() => {})
+    api.repos()
+      .then((data) => { if (!cancelled) setRepos(data.repos) })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setLoadingRepos(false) })
     return () => { cancelled = true }
   }, [])
 
@@ -73,6 +85,13 @@ export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'g
   ].filter((g) => g.items.length > 0)
 
   const selectedName = repos.find((r) => r.url === repoUrl)?.fullName ?? null
+
+  useEffect(() => {
+    if (!checking) return
+    setRevealed(0)
+    const timers = STEPS.map((_, i) => setTimeout(() => setRevealed(i + 1), (i + 1) * 350))
+    return () => timers.forEach(clearTimeout)
+  }, [checking])
 
   async function runCheck(overrideToken?: string) {
     setChecking(true)
@@ -84,21 +103,13 @@ export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'g
         token: overrideToken?.trim() || token.trim() || undefined,
       })
       setCheck(result)
+      setRevealed(STEPS.length)
     } catch (e: any) {
       setCheckError(e?.message || 'ตรวจสอบความพร้อมไม่สำเร็จ')
+      setRevealed(STEPS.length)
     } finally {
       setChecking(false)
     }
-  }
-
-  function openCheck() {
-    setDialogOpen(true)
-    runCheck()
-  }
-
-  async function handleOAuth(provider: 'github' | 'gitlab') {
-    const { error } = await authClient.signIn.social({ provider, callbackURL: '/new' })
-    if (error) toast.error(`เชื่อมต่อ ${provider} ไม่สำเร็จ`)
   }
 
   async function startScan() {
@@ -121,7 +132,7 @@ export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'g
 
   return (
     <>
-      <form onSubmit={(event) => { event.preventDefault(); openCheck() }}>
+      <form onSubmit={(event) => { event.preventDefault(); setDialogOpen(true); runCheck() }}>
         <Card>
           <CardHeader>
             <CardTitle>รายละเอียดการสแกน</CardTitle>
@@ -130,12 +141,19 @@ export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'g
 
           <CardContent>
             <FieldGroup>
-              {groups.length > 0 ? (
+              {loadingRepos ? (
+                <Field>
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-8 w-full" />
+                  <Skeleton className="h-3 w-2/3" />
+                </Field>
+              ) : groups.length > 0 ? (
                 <Field>
                   <FieldLabel htmlFor="repoPicker">Repository ที่เชื่อมไว้</FieldLabel>
                   <Combobox
                     items={groups}
                     value={selectedName}
+                    itemToStringValue={(item: any) => (typeof item === 'string' ? item : item?.value ?? '')}
                     onValueChange={(value) => {
                       const found = repos.find((r) => r.fullName === value)
                       if (found) setRepoUrl(found.url)
@@ -162,7 +180,7 @@ export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'g
                       </ComboboxList>
                     </ComboboxContent>
                   </Combobox>
-                  <FieldDescription>แสดงเฉพาะ repository ที่บัญชีที่เชื่อมไว้เข้าถึงได้</FieldDescription>
+                  <FieldDescription>แบ่งตาม provider ที่บัญชีที่เชื่อมไว้เข้าถึงได้</FieldDescription>
                 </Field>
               ) : null}
 
@@ -206,10 +224,10 @@ export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'g
                   onValueChange={(value) => { if (value[0]) setMode(value[0] as Mode) }}
                   variant="outline"
                   spacing={2}
-                  className="w-full"
+                  className="grid w-full grid-cols-1 sm:grid-cols-3"
                 >
                   {MODES.map((m) => (
-                    <ToggleGroupItem key={m.id} value={m.id} className="h-auto flex-1 flex-col items-start gap-1 px-3 py-2.5">
+                    <ToggleGroupItem key={m.id} value={m.id} className="h-auto flex-col items-start gap-1 px-3 py-2.5">
                       <span className="font-medium">{m.title}</span>
                       <span className="font-mono text-xs text-muted-foreground">{m.desc}</span>
                     </ToggleGroupItem>
@@ -249,85 +267,88 @@ export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'g
       </form>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[85dvh] w-[calc(100%-1.5rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>ตรวจสอบความพร้อมของ repository</DialogTitle>
-            <DialogDescription className="truncate font-mono">{repoUrl}</DialogDescription>
+            <DialogDescription className="break-all font-mono">{repoUrl}</DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col gap-3 py-2">
-            {checking ? (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Spinner className="size-4" /> กำลังตรวจสอบกับ provider…
-              </div>
-            ) : null}
-            {checkError ? (
-              <p className="text-sm text-destructive">{checkError}</p>
-            ) : null}
-            {check ? (
-              <>
-                <ul className="flex flex-col gap-2">
-                  {Object.entries(check.checks).map(([key, value]) => (
-                    <li key={key} className="flex items-start justify-between gap-3 rounded-md border p-3">
-                      <div className="flex min-w-0 flex-col gap-0.5">
-                        <span className="text-sm font-medium">{CHECK_LABELS[key] || key}</span>
-                        <span className="text-xs text-muted-foreground">{value.message}</span>
-                      </div>
-                      <Badge variant={STATUS_STYLE[value.status].variant}>
-                        {STATUS_STYLE[value.status].label}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-
-                {check.needsAuth ? (
-                  <div className="flex flex-col gap-3 rounded-md border border-dashed p-3">
-                    <div className="flex flex-col gap-1">
-                      <span className="text-sm font-medium">ต้องยืนยันตัวตนก่อนสแกน</span>
-                      <span className="text-xs text-muted-foreground">เลือกเชื่อมต่อด้วย OAuth หรือใส่ Personal Access Token</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {oauthProviders.map((provider) => (
-                        <Button
-                          key={provider}
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleOAuth(provider)}
-                        >
-                          {provider === 'gitlab' ? <GitlabIcon data-icon="inline-start" /> : <GithubIcon data-icon="inline-start" />}
-                          OAuth ด้วย {provider === 'gitlab' ? 'GitLab' : 'GitHub'}
-                        </Button>
-                      ))}
-                    </div>
-                    <div className="flex gap-2">
-                      <InputGroup>
-                        <InputGroupInput
-                          type={showToken ? 'text' : 'password'}
-                          placeholder="github_pat_… / glpat-…"
-                          autoComplete="off"
-                          spellCheck={false}
-                          value={token}
-                          onChange={(e) => setToken(e.target.value)}
-                        />
-                        <InputGroupAddon align="inline-end">
-                          <InputGroupButton
-                            type="button"
-                            size="icon-xs"
-                            aria-label={showToken ? 'ซ่อน token' : 'แสดง token'}
-                            onClick={() => setShowToken((v) => !v)}
-                          >
-                            {showToken ? <EyeOff /> : <Eye />}
-                          </InputGroupButton>
-                        </InputGroupAddon>
-                      </InputGroup>
-                      <Button type="button" variant="secondary" onClick={() => runCheck(token)} disabled={!token.trim() || checking}>
-                        ตรวจใหม่
-                      </Button>
-                    </div>
+          <div className="flex flex-col gap-2 py-2">
+            {STEPS.map((key, i) => {
+              const value = revealed > i ? check?.checks[key] : undefined
+              return (
+                <div key={key} className="flex min-w-0 items-center justify-between gap-3 rounded-md border p-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-sm font-medium">{CHECK_LABELS[key]}</span>
+                    <span className="break-words text-xs text-muted-foreground">
+                      {checking && !value ? 'กำลังตรวจสอบ…' : value?.message ?? ''}
+                    </span>
                   </div>
+                  {value ? (
+                    <Badge variant={STATUS_STYLE[value.status].variant} className="shrink-0">
+                      {STATUS_STYLE[value.status].label}
+                    </Badge>
+                  ) : checking ? (
+                    <Spinner className="size-4 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <Badge variant="outline" className="shrink-0">รอ</Badge>
+                  )}
+                </div>
+              )
+            })}
+
+            {checkError ? <p className="text-sm text-destructive">{checkError}</p> : null}
+
+            {check?.needsAuth ? (
+              <div className="flex flex-col gap-3 rounded-md border border-dashed p-3">
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm font-medium">ต้องยืนยันตัวตนก่อนสแกน</span>
+                  <span className="text-xs text-muted-foreground">
+                    {check.oauth
+                      ? `เชื่อมต่อ ${check.oauth.host} ด้วย OAuth หรือใส่ Personal Access Token`
+                      : 'เชื่อมต่อบัญชี Git หรือใส่ Personal Access Token'}
+                  </span>
+                </div>
+                {check.oauth ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="w-fit"
+                    onClick={() => { window.location.href = check.oauth!.url }}
+                  >
+                    {check.oauth.provider === 'gitlab'
+                      ? <GitlabIcon data-icon="inline-start" />
+                      : <GithubIcon data-icon="inline-start" />}
+                    OAuth ด้วย {check.oauth.provider === 'gitlab' ? 'GitLab' : 'GitHub'}
+                  </Button>
                 ) : null}
-              </>
+                <div className="flex flex-wrap gap-2">
+                  <InputGroup className="min-w-[14rem] flex-1">
+                    <InputGroupInput
+                      type={showToken ? 'text' : 'password'}
+                      placeholder="github_pat_… / glpat-…"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={token}
+                      onChange={(e) => setToken(e.target.value)}
+                    />
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupButton
+                        type="button"
+                        size="icon-xs"
+                        aria-label={showToken ? 'ซ่อน token' : 'แสดง token'}
+                        onClick={() => setShowToken((v) => !v)}
+                      >
+                        {showToken ? <EyeOff /> : <Eye />}
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  </InputGroup>
+                  <Button type="button" variant="secondary" onClick={() => runCheck(token)} disabled={!token.trim() || checking}>
+                    ตรวจใหม่
+                  </Button>
+                </div>
+              </div>
             ) : null}
           </div>
 
@@ -344,11 +365,4 @@ export function NewScanForm({ oauthProviders }: { oauthProviders: ('github' | 'g
       </Dialog>
     </>
   )
-}
-
-const CHECK_LABELS: Record<string, string> = {
-  reachable: 'การติดต่อ provider',
-  authentication: 'การยืนยันตัวตน',
-  permission: 'สิทธิ์เข้าถึง repository',
-  visibility: 'visibility ของ repository',
 }

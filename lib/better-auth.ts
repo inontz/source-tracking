@@ -63,6 +63,18 @@ function buildAuth() {
   appName: 'Source Tracking',
   secret: config.betterAuthSecret,
   baseURL: config.betterAuthUrl,
+  // Accept the configured public URL plus localhost / LAN addresses so the
+  // demo works when the app is opened from another device on the network.
+  trustedOrigins: (request) => {
+    const origin = request?.headers.get('origin')
+    return [
+      config.publicBaseUrl,
+      config.betterAuthUrl,
+      `http://localhost:${config.port}`,
+      `http://127.0.0.1:${config.port}`,
+      origin,
+    ].filter((v): v is string => Boolean(v))
+  },
   // The explicit `type` is what lets Better Auth's migration helper recognise
   // the built-in Kysely adapter instead of guessing.
   database: { db: getKysely(), type: 'sqlite' },

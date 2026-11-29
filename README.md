@@ -84,9 +84,11 @@ bun run start      # หรือรัน standalone: bun .next/standalone/serv
 
 กด **ตรวจสอบและเริ่มสแกน** จะมี Dialog ขึ้นมาเช็คความพร้อมก่อนเริ่มจริง:
 
-- ติดต่อ provider, การยืนยันตัวตน, สิทธิ์เข้าถึง, และ visibility ของ repository
-- ถ้าไม่มีการยืนยันตัวตน เลือกได้ระหว่าง OAuth (ตาม provider ที่ตั้งค่าใน `.env`) หรือใส่ Personal Access Token แล้วกด "ตรวจใหม่"
+- แต่ละขั้นตอน (ติดต่อ provider → การยืนยันตัวตน → สิทธิ์เข้าถึง → visibility) แสดง spinner ขณะเช็ค แล้วเปลี่ยนเป็น Badge ผ่าน/ไม่ผ่านตามผล
+- ถ้าไม่ได้เข้าสู่ระบบด้วย OAuth ระบบจะใช้ **OAuth base URL จาก host ของ repository ที่กรอก** เช่น `https://gitlab.nhealth-asia.com` — ปุ่ม OAuth จะพาไป `/api/connect/<provider>/start?instance=<host>`
+- หรือเลือกใส่ Personal Access Token แล้วกด "ตรวจใหม่"
 - ปุ่ม **เริ่มสแกน** จะเปิดก็ต่อเมื่อผ่านการตรวจสอบ
+- ขณะโหลดรายการ repository จะแสดง skeleton และระหว่างรอผลจะแสดง spinner
 
 ระหว่างที่สแกนอยู่ หน้ารายงานจะอัปเดต progress แบบ realtime ผ่าน SSE (และมี polling สำรอง)
 

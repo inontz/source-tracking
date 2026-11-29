@@ -45,10 +45,10 @@ function credentialsFor(
   const extra = config.oauthClients[host.toLowerCase()];
   if (extra) return { ...extra, source: 'map' };
 
-  if (host !== defaultHost(provider)) {
-    return { clientId: '', clientSecret: '', source: 'none' };
-  }
-
+  // When the visitor did not sign in with OAuth, the app can still offer a
+  // "connect this instance" flow using the repo URL's host as the OAuth base
+  // URL. In that case the global GITLAB_*/GITHUB_* app is reused for the host
+  // the user typed (there is no per-instance entry to read credentials from).
   const clientId = provider === 'gitlab' ? config.gitlabClientId : config.githubClientId;
   const clientSecret = provider === 'gitlab' ? config.gitlabClientSecret : config.githubClientSecret;
   return {

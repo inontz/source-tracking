@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <AppSidebar user={session.user} />
       <SidebarInset>
         <SiteHeader />
-        <main className="@container/main flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
+        <main className="@container/main flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden p-4 md:gap-6 md:p-6">
           {children}
         </main>
       </SidebarInset>

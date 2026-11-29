@@ -30,6 +30,10 @@ bun scripts/seed-demo.ts
 
 `GITLAB_BASE_URL` หรือ entry เดียวใน `OAUTH_CLIENTS` ใช้ชี้ไปยัง self-hosted GitLab ได้ (ดู README หัวข้อ *self-hosted GitLab*)
 
+ถ้าไม่ได้ล็อกอินด้วย OAuth แต่กรอก URL ของ self-hosted GitLab มาหน้าเตรียมสแกนจะใช้ **host จาก URL นั้นเป็น OAuth base URL** (`/api/connect/gitlab/start?instance=<host>`) และใช้ credential จาก `.env` / `OAUTH_CLIENTS` ของ host นั้น
+
+Better Auth ยอมรับ origin จาก `PUBLIC_BASE_URL`, `BETTER_AUTH_URL` และ `localhost:<PORT>` (รวม origin จาก request) จึงล็อกอินได้ทั้งผ่าน domain สาธารณะและ LAN/IP ในเครื่องพัฒนา
+
 ## Session
 
 - middleware กัน `/dashboard`, `/new`, `/scans` สำหรับคนยังไม่ล็อกอิน แล้ว redirect กลับ `/`

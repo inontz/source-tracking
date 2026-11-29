@@ -2,14 +2,8 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { NewScanForm } from '@/components/new-scan-form'
-import { config } from '@/lib/config'
 
 export default async function NewScanPage() {
-  const oauthProviders = ([
-    config.githubClientId && config.githubClientSecret ? 'github' : null,
-    config.gitlabClientId && config.gitlabClientSecret ? 'gitlab' : null,
-  ].filter(Boolean) as ('github' | 'gitlab')[])
-
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         <div className="flex flex-col items-start gap-3">
@@ -28,7 +22,7 @@ export default async function NewScanPage() {
             วาง URL ของ GitHub หรือ GitLab แล้วเลือกความลึกของการตรวจสอบ
           </p>
         </div>
-        <NewScanForm oauthProviders={oauthProviders} />
+        <NewScanForm />
     </div>
   )
 }
