@@ -24,11 +24,18 @@
 
 ## เริ่มใช้งาน
 
+### สแตกที่ใช้
+
+- **Next.js 15** (App Router, React 19) — UI และ API routes อยู่ในโปรเจกต์เดียว
+- **Bun** — runtime, package manager และตัวรัน production
+- **shadcn/ui + Tailwind CSS 4** — คอมโพเนนต์ UI
+- **node:sqlite** — ฐานข้อมูลในตัว ไม่ต้องมี service แยก
+
 ### สิ่งที่ต้องมี
 
-- Node.js **22.5+** (ใช้ `node:sqlite` ที่มีมาในตัว — ไม่ต้องติดตั้ง dependency)
+- Bun **1.4+**
 - `git`, `trivy`, `semgrep`, `gitleaks` ใน `PATH`
-- Docker CLI ที่เชื่อมต่อ Docker host ได้ (ดูหัวข้อRemote Docker)
+- Docker CLI ที่เชื่อมต่อ Docker engine ได้ (ดูหัวข้อ Remote Docker)
 
 ติดตั้งเครื่องมือสแกน (ตัวอย่าง Linux):
 
@@ -48,19 +55,76 @@ pip install semgrep
 ### รันเซิร์ฟเวอร์
 
 ```bash
-npm start
-# เปิด http://localhost:4173
+bun install
+bun run dev        # โหมดพัฒนา http://localhost:4173
 ```
 
-ไม่ต้อง `npm install` — โปรเจกต์ใช้เฉพาะ module ที่มีใน Node.js
+โปรดักชัน:
+
+```bash
+bun run build
+bun run start      # หรือรัน standalone: bun .next/standalone/server.js
+```
+
+
+## รันบน Docker
+
+```bash
+cp .env.example .env    # หรือสร้าง .env เองตามหัวข้อ Private repositories
+docker compose up -d --build
+docker compose logs -f
+```
+
+เปิดที่ `http://<host>:4173`
+
+### สิ่งที่ compose จัดการให้
+
+- mount `/var/run/docker.sock` เพื่อให้แอป build/save image บนเครื่องนั้นได้
+- volume `scan-data` เก็บฐานข้อมูลและ workspace ไว้ถาวร
+- `restart: unless-stopped` + healthcheck ที่ยิง `/api/health`
+- build แบบ multi-stage ด้วย Bun: `bun install` → `next build` → standalone
+- entrypoint จะพา user `bun` เข้ากลุ่มของ docker socket ก่อนเริ่มทำงาน — แอปจึง**ไม่รันเป็น root** (ตรวจได้จาก process `bun server.js` เป็น uid 1000)
+
+### ตัวแปรใน `.env`
+
+```env
+APP_PORT=4173
+PUBLIC_BASE_URL=https://your-domain
+
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+GITLAB_CLIENT_ID=
+GITLAB_CLIENT_SECRET=
+
+# ทางเลือกสำรอง
+GITHUB_TOKEN=
+GITLAB_TOKEN=
+
+# ตั้งครั้งเดียวแล้วเก็บไว้ — ใช้เข้ารหัส token ในฐานข้อมูล
+TOKEN_SECRET=
+```
+
+> เข้ารหัสคีย์: ถ้าไม่ตั้ง `TOKEN_SECRET` ระบบจะสร้างไฟล์ `data/.token-key` ให้อัตโนมัติ
+> ถ้า volume หาย คีย์จะหายตาม ทำให้ token ที่เก็บไว้ใช้ไม่ได้ (ต้องเชื่อมต่อใหม่)
+
+### คำสั่งที่มีประโยชน์
+
+```bash
+docker compose ps                 # สถานะ + health
+docker compose logs -f            # ดู log
+docker compose restart            # รีสตาร์ท
+docker compose down               # หยุด (ข้อมูลยังอยู่)
+docker compose down -v            # หยุดและลบข้อมูลทั้งหมด
+docker compose up -d --build      # build ใหม่หลังแก้โค้ด
+```
 
 ## Remote Docker
 
 แอปไม่ได้ build บนเครื่องที่รันเซิร์ฟเวอร์ แต่ส่งงาน build/save ไปยัง Docker host ที่กำหนดผ่าน `DOCKER_HOST`
 
 ```bash
-DOCKER_HOST=ssh://root@192.168.1.14 npm start     # ค่าเริ่มต้นในโปรเจกต์นี้
-DOCKER_HOST=tcp://192.168.1.14:2376 npm start     # หรือ TCP + TLS
+DOCKER_HOST=ssh://root@192.168.1.14 bun run start   # build บนเครื่องอื่นผ่าน ssh
+DOCKER_HOST=tcp://192.168.1.14:2376 bun run start   # หรือ TCP + TLS
 ```
 
 - ต้องตั้ง SSH key ให้ `root@192.168.1.14` แบบไม่ต้องใส่รหัสผ่าน (หรือใช้ `tcp://` ถ้าเปิด Docker API)
@@ -88,10 +152,37 @@ DOCKER_HOST=tcp://192.168.1.14:2376 npm start     # หรือ TCP + TLS
 PUBLIC_BASE_URL=https://your-host \
 GITHUB_CLIENT_ID=xxx GITHUB_CLIENT_SECRET=xxx \
 GITLAB_CLIENT_ID=yyy GITLAB_CLIENT_SECRET=yyy \
-npm start
+bun run start
 ```
 
 จากนั้นในหน้า "สแกนใหม่" จะมีปุ่ม **เชื่อมต่อ** ต่อ provider — พอกดแล้วกลับมาหน้าเดิม บัญชีจะผูกกับเบราว์เซอร์นั้นและใช้ซ้ำได้
+
+### self-hosted GitLab / GitHub Enterprise
+
+endpoint ของ OAuth **derive จาก host ของ repo ที่จะสแกน** — ไม่ได้ hardcode เป็น gitlab.com
+ถ้าใส่ `https://gitlab.acme.com/team/proj` ระบบจะคุยกับ `gitlab.acme.com` เอง
+
+ตัวแปร `GITLAB_CLIENT_ID/SECRET` ใช้กับ gitlab.com เท่านั้น (กันการส่ง client id ข้ามเครื่อง)
+เครื่อง self-hosted ลงทะเบียน OAuth App ของตัวเอง แล้วตั้ง **อย่างใดอย่างหนึ่ง**:
+
+```bash
+# วิธีที่ 1 (ชัดเจนที่สุด): ระบุ host ตรง ๆ
+GITLAB_BASE_URL=https://gitlab.acme.com
+
+# วิธีที่ 2: ใส่ใน OAUTH_CLIENTS — ถ้ามี entry เดียว ระบบจะใช้ host นั้นเป็น
+# instance หลักให้อัตโนมัติ (ทั้ง login และการสแกน)
+OAUTH_CLIENTS='{"gitlab.acme.com":{"clientId":"xxx","clientSecret":"yyy"}}'
+
+# internal HTTP instance
+OAUTH_CLIENTS='{"gitlab.internal:8080":{"clientId":"xxx","clientSecret":"yyy","baseUrl":"http://gitlab.internal:8080"}}'
+```
+
+> ถ้าตั้งทั้งสองอย่าง `GITLAB_BASE_URL` มีสิทธิ์เหนือกว่า
+> `clientId`/`clientSecret` ใน `OAUTH_CLIENTS` จะถูกใช้เป็น credential ของ instance นั้น
+> แม้ไม่ได้ตั้ง `GITLAB_CLIENT_ID/SECRET` ก็ตาม
+
+หรือจะกด **เชื่อมต่อ self-hosted GitLab / GitHub Enterprise** ในหน้า "สแกนใหม่" แล้วกรอก host ก็ได้
+(repository ต้องเป็น http/https ตามที่เครื่องนั้นให้บริการ)
 
 > GitLab ออก token อายุ 2 ชั่วโมง แอปจะ refresh ให้อัตโนมัติก่อนหมดอายุ และหมุน refresh token ตามที่ GitLab กำหนด
 > ถ้า refresh ไม่ได้ (ถูกเพิกถอน) ระบบจะแจ้งให้เชื่อมต่อใหม่
@@ -107,7 +198,7 @@ token จะอยู่ในหน่วยความจำจน clone เ�
 ### 3. Token ระดับเซิร์ฟเวอร์
 
 ```bash
-GITHUB_TOKEN=ghp_xxx GITLAB_TOKEN=glpat_yyy npm start
+GITHUB_TOKEN=ghp_xxx GITLAB_TOKEN=glpat_yyy bun run start
 ```
 
 ใช้เป็นค่าเริ่มต้นของทุกคนบนเซิร์ฟเวอร์ เหมาะกับ setup ที่มี service account
@@ -133,7 +224,7 @@ token ที่กรอกมากับคำขอ → OAuth ที่เช
 | --- | --- | --- |
 | `PORT` | `4173` | พอร์ตของเว็บ |
 | `HOST` | `0.0.0.0` | interface ที่ bind |
-| `DOCKER_HOST` | `ssh://root@192.168.1.14` | Docker host สำหรับ build |
+| `DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker host สำหรับ build (`unix://`, `ssh://`, `tcp://`) |
 | `SCAN_DATA_DIR` | `./data` | ที่เก็บ SQLite และ workspace ชั่วคราว |
 | `MAX_CONCURRENT_SCANS` | `2` | จำนวน scan ที่รันพร้อมกัน |
 | `CLONE_TIMEOUT_MS` | `600000` | timeout ของการ clone |
@@ -156,8 +247,8 @@ token ที่กรอกมากับคำขอ → OAuth ที่เช
 | `GET` | `/api/connections` | บัญชีที่เชื่อมไว้ใน session นี้ |
 | `DELETE` | `/api/connections/:provider` | ยกเลิกการเชื่อมต่อ |
 | `POST` | `/api/logout` | ลบ session และทุก connection |
-| `GET` | `/auth/:provider/start` | เริ่ม OAuth flow |
-| `GET` | `/auth/:provider/callback` | รับ callback จาก provider |
+| `GET` | `/api/auth/:provider/start` | เริ่ม OAuth flow |
+| `GET` | `/api/auth/:provider/callback` | รับ callback จาก provider |
 | `GET` | `/api/dashboard` | สถิติภาพรวมสำหรับแดชบอร์ด |
 | `GET` | `/api/scans` | รายการ scan ทั้งหมด |
 | `POST` | `/api/scans` | สร้าง scan ใหม่ `{ repoUrl, ref?, mode?, dockerfile?, token? }` |
@@ -172,17 +263,31 @@ token ที่กรอกมากับคำขอ → OAuth ที่เช
 ## โครงสร้างโปรเจกต์
 
 ```
-server.js            HTTP server, API, SSE, static
-lib/config.js        ค่าตั้งต้นทั้งหมด
-lib/db.js            สคีมา SQLite (node:sqlite)
-lib/store.js         query layer
-lib/pipeline.js      orchestrator ของ scan pipeline
-lib/scanners.js      adapter แปลงผลจาก trivy/semgrep/gitleaks
-lib/docker.js        remote build, save, image scan
-lib/repo.js          ตรวจสอบและ normalize URL ของ repo
-lib/report.js        เทมเพลต HTML report
-public/              frontend (vanilla ES modules, ไม่มี build step)
+app/                        Next.js App Router
+  page.tsx                  แดชบอร์ด
+  new/page.tsx              หน้าสแกนใหม่ (OAuth + PAT)
+  scans/page.tsx            ประวัติการสแกน
+  scan/[id]/page.tsx        รายละเอียด + live progress (SSE)
+  api/                      REST + SSE + OAuth routes
+components/
+  app-shell.tsx             sidebar + สถานะ Docker
+  scan-bits.tsx             score ring, severity bars, badges
+  ui/                       shadcn/ui components
+lib/
+  config.ts                 ค่าตั้งต้นทั้งหมด
+  db.ts                     สคีมา SQLite (node:sqlite)
+  store.ts                  query layer
+  pipeline.ts               orchestrator (queue เป็น globalThis singleton)
+  scanners.ts               adapter แปลงผลจาก trivy/semgrep/gitleaks
+  docker.ts                 build, save, image scan
+  repo.ts                   ตรวจสอบและ normalize URL ของ repo
+  oauth.ts / connections.ts OAuth flow + token ที่เข้ารหัส
+  report.ts                 เทมเพลต HTML/Markdown report
 ```
+
+> หมายเหตุสถาปัตยกรรม: Next.js แยก module ต่อ route queue ของ scan และ event bus
+> จึงถูกเก็บบน `globalThis` เพื่อให้ route ที่เริ่มสแกนและ route ที่รับ SSE
+> เห็นข้อมูลชุดเดียวกัน
 
 ## ความปลอดภัย
 

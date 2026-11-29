@@ -1,0 +1,64 @@
+services:
+  source-tracking:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: source-tracking:latest
+    container_name: source-tracking
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-4173}:4173"
+    environment:
+      PORT: 4173
+      HOST: 0.0.0.0
+      # The app talks to the daemon of the host it runs on.
+      DOCKER_HOST: unix:///var/run/docker.sock
+      SCAN_DATA_DIR: /app/data
+      MAX_CONCURRENT_SCANS: "${MAX_CONCURRENT_SCANS:-2}"
+
+      # Public URL used to build OAuth redirect URIs. Must match what was
+      # registered with GitHub/GitLab.
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-}"
+
+      # OAuth apps (optional)
+      GITHUB_CLIENT_ID: "${GITHUB_CLIENT_ID:-}"
+      GITHUB_CLIENT_SECRET: "${GITHUB_CLIENT_SECRET:-}"
+      GITLAB_CLIENT_ID: "${GITLAB_CLIENT_ID:-}"
+      GITLAB_CLIENT_SECRET: "${GITLAB_CLIENT_SECRET:-}"
+
+      # Instance hosts. Without these the app falls back to github.com /
+      # gitlab.com, which is wrong for a self-hosted GitLab.
+      GITHUB_BASE_URL: "${GITHUB_BASE_URL:-}"
+      GITLAB_BASE_URL: "${GITLAB_BASE_URL:-}"
+      OAUTH_CLIENTS: "${OAUTH_CLIENTS:-}"
+
+      # Better Auth: signs sessions and stores the login provider token.
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:-}"
+      BETTER_AUTH_URL: "${BETTER_AUTH_URL:-}"
+      TOKEN_SECRET: "${TOKEN_SECRET:-}"
+
+      # Server-wide fallback tokens (optional)
+      GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+      GITLAB_TOKEN: "${GITLAB_TOKEN:-}"
+    volumes:
+      - scan-data:/app/data
+      # Needed to build and inspect container images on the host.
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "fetch('http://127.0.0.1:4173/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  scan-data:
