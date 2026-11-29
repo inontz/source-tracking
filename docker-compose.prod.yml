@@ -1,0 +1,58 @@
+# Production compose. The image is built by CI and referenced by digest, so the
+# server never builds and `docker compose pull` is enough to deploy.
+#
+# Copy to the deploy host as `docker-compose.yml` together with a `.env` that
+# holds the runtime configuration (see .env.example).
+services:
+  source-tracking:
+    image: ${IMAGE_REF:-ghcr.io/inontz/source-tracking:latest}
+    container_name: source-tracking
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-4173}:4173"
+    environment:
+      PORT: 4173
+      HOST: 0.0.0.0
+      # The app builds and scans images on the host it runs on.
+      DOCKER_HOST: unix:///var/run/docker.sock
+      SCAN_DATA_DIR: /app/data
+      MAX_CONCURRENT_SCANS: "${MAX_CONCURRENT_SCANS:-2}"
+
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-}"
+
+      GITHUB_CLIENT_ID: "${GITHUB_CLIENT_ID:-}"
+      GITHUB_CLIENT_SECRET: "${GITHUB_CLIENT_SECRET:-}"
+      GITLAB_CLIENT_ID: "${GITLAB_CLIENT_ID:-}"
+      GITLAB_CLIENT_SECRET: "${GITLAB_CLIENT_SECRET:-}"
+
+      GITHUB_BASE_URL: "${GITHUB_BASE_URL:-}"
+      GITLAB_BASE_URL: "${GITLAB_BASE_URL:-}"
+      OAUTH_CLIENTS: "${OAUTH_CLIENTS:-}"
+
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:-}"
+      BETTER_AUTH_URL: "${BETTER_AUTH_URL:-}"
+      TOKEN_SECRET: "${TOKEN_SECRET:-}"
+
+      GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+      GITLAB_TOKEN: "${GITLAB_TOKEN:-}"
+    volumes:
+      - scan-data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "fetch('http://127.0.0.1:4173/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  scan-data:
