@@ -64,84 +64,51 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy:
+    # GitHub-hosted runners cannot reach 192.168.1.14 (private LAN). This runner
+    # lives on the deploy host, so it only pulls — the build already happened
+    # on GitHub and was pushed to Nexus.
     needs: build-and-push
-    runs-on: ubuntu-latest
-    environment: production
+    runs-on: [self-hosted, linux, x64, deploy]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Set up SSH
+      - name: Pull and restart
         env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-        run: |
-          set -euo pipefail
-          mkdir -p ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -p "${DEPLOY_PORT:-22}" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
-
-      - name: Copy compose file
-        env:
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-        run: |
-          set -euo pipefail
-          ssh -i ~/.ssh/id_deploy -p "${DEPLOY_PORT:-22}" \
-            "${DEPLOY_USER}@${DEPLOY_HOST}" "mkdir -p '${DEPLOY_PATH}'"
-          scp -i ~/.ssh/id_deploy -P "${DEPLOY_PORT:-22}" \
-            docker-compose.prod.yml \
-            "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/docker-compose.yml"
-
-      # Pinned by digest so a retagged `latest` can never change what runs.
-      - name: Deploy by digest
-        env:
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           IMAGE_REF: ${{ env.IMAGE_NAME }}@${{ needs.build-and-push.outputs.digest }}
         run: |
           set -euo pipefail
-          ssh -i ~/.ssh/id_deploy -p "${DEPLOY_PORT:-22}" \
-            "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<REMOTE
-          set -euo pipefail
-          cd '${DEPLOY_PATH}'
+          deploy_dir="/opt/source-tracking"
+          cd "$deploy_dir"
 
-          # Runtime configuration stays on the host.
-          if [ -f .env ]; then set -a; . ./.env; set +a; fi
+          install -m 644 "${GITHUB_WORKSPACE}/docker-compose.prod.yml" "$deploy_dir/docker-compose.yml"
 
-          # Pulling from the docker-hosted repo is anonymous; only push needs a
-          # login, and that happens in the build job.
-          export IMAGE_REF='${IMAGE_REF}'
+          # Runtime configuration lives on the host, never in the repository.
+          if [ ! -f .env ]; then
+            echo "::error::$deploy_dir/.env is missing. Create it from .env.example first."
+            exit 1
+          fi
+
+          # Pinned by digest so a retagged `latest` cannot change what runs.
+          export IMAGE_REF
           docker compose pull
           docker compose up -d --remove-orphans
           docker image prune -f
-          REMOTE
 
       - name: Wait for health
-        env:
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           set -euo pipefail
-          SSH="ssh -i ~/.ssh/id_deploy -p ${DEPLOY_PORT:-22} ${DEPLOY_USER}@${DEPLOY_HOST}"
           for i in $(seq 1 30); do
-            status=$($SSH "docker inspect source-tracking --format '{{.State.Health.Status}}'" 2>/dev/null || echo unknown)
+            status=$(docker inspect source-tracking --format '{{.State.Health.Status}}' 2>/dev/null || echo unknown)
             echo "health: $status"
             [ "$status" = "healthy" ] && exit 0
             if [ "$status" = "unhealthy" ]; then
-              $SSH "docker logs --tail 50 source-tracking" || true
+              docker logs --tail 50 source-tracking || true
               exit 1
             fi
             sleep 5
           done
           echo "::error::container did not become healthy in time"
-          $SSH "docker logs --tail 50 source-tracking" || true
+          docker logs --tail 50 source-tracking || true
           exit 1

@@ -5,9 +5,10 @@ push to main → CI (typecheck + build + docker build)
              → Deploy (build → push to Nexus → ssh → compose pull by digest → health gate)
 ```
 
-Both jobs run on **GitHub-hosted runners**. The image is published to the
-self-hosted **Nexus** registry and pulled by the deploy host, so nothing is
-built on the server.
+The build runs on **GitHub-hosted runners** and publishes to the self-hosted
+**Nexus** registry. The deploy job runs on a **self-hosted runner on the deploy
+host**, because `192.168.1.14` is a private address no GitHub-hosted runner can
+reach; that runner only pulls the published image.
 
 ## Registry
 
@@ -36,11 +37,8 @@ Settings → Secrets and variables → Actions:
 | --- | --- |
 | `NEXUS_USERNAME` | Nexus user that may push/pull the docker-hosted repo |
 | `NEXUS_PASSWORD` | Its password or token |
-| `DEPLOY_HOST` | Deploy host (`192.168.1.14`) |
-| `DEPLOY_USER` | SSH user on the deploy host |
-| `DEPLOY_SSH_KEY` | Private key for that user |
-| `DEPLOY_PATH` | Directory with `docker-compose.yml` + `.env`, e.g. `/opt/source-tracking` |
-| `DEPLOY_PORT` | SSH port (optional, defaults to 22) |
+
+The deploy job needs no SSH secrets: it runs on the host itself.
 
 The Nexus user needs the `nx-repository-view-docker-docker-hosted-*` privileges
 (browse, read, add, edit) on the `docker-hosted` repository.
