@@ -1,14 +1,11 @@
-# Production compose for the deploy host. The GitHub Actions runner on that
-# host builds `source-tracking:latest` locally and this file just runs it, so the
-# image never has to travel over a registry.
+# Production compose. CI publishes the image to the Nexus registry and the
+# deploy host pulls it, so nothing is built on the server.
 #
 # The workflow installs this file as `<DEPLOY_DIR>/docker-compose.yml` next to a
 # `.env` that holds the runtime configuration (see .env.example).
 services:
   source-tracking:
-    image: ${IMAGE_REF:-source-tracking:latest}
-    # Built on this host by the deploy workflow; never pull from a registry.
-    pull_policy: never
+    image: ${IMAGE_REF:-nexus.inontz.me/docker-hosted/source-tracking:latest}
     container_name: source-tracking
     restart: unless-stopped
     ports:

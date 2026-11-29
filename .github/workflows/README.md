@@ -1,58 +1,53 @@
 # Deploy pipeline
 
-Both workflows run on the **self-hosted runner installed on the deploy host**
-(`192.168.1.14`). Nothing is built on GitHub's servers and there is no registry
-or SSH step: the image is built next to the Docker daemon that also runs the
-container scans.
-
 ```
-push to main → CI (verify + docker build) → Deploy (build here → compose up → health gate)
+push to main → CI (typecheck + build + docker build)
+             → Deploy (build → push to Nexus → ssh → compose pull by digest → health gate)
 ```
 
-## Files
+Both jobs run on **GitHub-hosted runners**. The image is published to the
+self-hosted **Nexus** registry and pulled by the deploy host, so nothing is
+built on the server.
 
-| File | Purpose |
+## Registry
+
+`docker-compose.prod.yml` defaults to:
+
+```
+nexus.inontz.me/docker-hosted/source-tracking:latest
+```
+
+Note the reference has no `/repository/` segment: Docker splits a reference as
+`<host>/<repo>/<image>`, so the Nexus UI path `…/repository/docker-hosted/…`
+produces a 404. Verified against the live registry.
+
+Pulling from `docker-hosted` is **anonymous** — only pushing needs credentials,
+which is why the deploy job does not log in at all.
+
+CI tags each build with `latest` plus `sha-<commit>`. The deploy step pins the
+digest (`.../source-tracking@sha256:…`) so a retagged `latest` can never change
+what runs on the host.
+
+## Required repository secrets
+
+Settings → Secrets and variables → Actions:
+
+| Secret | Purpose |
 | --- | --- |
-| `.github/workflows/ci.yml` | Type check, production build, Docker build |
-| `.github/workflows/deploy.yml` | Builds `source-tracking:ci`, runs compose, waits for healthy |
-| `docker-compose.prod.yml` | Production compose; installed as `<DEPLOY_DIR>/docker-compose.yml` |
-| `.github/actionlint.yaml` | Declares the custom `deploy` runner label |
+| `NEXUS_USERNAME` | Nexus user that may push/pull the docker-hosted repo |
+| `NEXUS_PASSWORD` | Its password or token |
+| `DEPLOY_HOST` | Deploy host (`192.168.1.14`) |
+| `DEPLOY_USER` | SSH user on the deploy host |
+| `DEPLOY_SSH_KEY` | Private key for that user |
+| `DEPLOY_PATH` | Directory with `docker-compose.yml` + `.env`, e.g. `/opt/source-tracking` |
+| `DEPLOY_PORT` | SSH port (optional, defaults to 22) |
 
-## Runner
-
-The runner lives in `/opt/github-actions-runner` on the deploy host:
-
-```bash
-cd /opt/github-actions-runner
-docker compose logs -f          # watch it pick up jobs
-docker compose ps               # status
-```
-
-It is registered with the labels `self-hosted, linux, x64, deploy` and mounts
-`/var/run/docker.sock`, which is what lets the job build images and run compose.
-
-The registration token in `.env` is only needed for the first registration; the
-runner state volume keeps it across restarts.
-
-Two settings matter and are easy to get wrong:
-
-- `EPHEMERAL: "false"` with `DISABLE_AUTOMATIC_DEREGISTRATION: "true"`. An
-  ephemeral runner deregisters itself after every job and then fails to
-  reconnect with "runner registration has been deleted".
-- `/opt/source-tracking` must be mounted into the runner container. The job
-  reads `.env` and writes `docker-compose.yml` there, and without the mount it
-  sees the container's filesystem instead of the host's.
-
-To move the runner to a new repository, mint a token and reset the state:
-
-```bash
-gh api repos/inontz/source-tracking/actions/runners/registration-token -X POST --jq .token
-```
+The Nexus user needs the `nx-repository-view-docker-docker-hosted-*` privileges
+(browse, read, add, edit) on the `docker-hosted` repository.
 
 ## Runtime configuration
 
-Secrets never come from the repository. The host keeps its own
-`/opt/source-tracking/.env`:
+Secrets never come from the repository. The host keeps `/opt/source-tracking/.env`:
 
 ```bash
 cd /opt/source-tracking
@@ -61,7 +56,9 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-The deploy step fails fast with a clear message if `.env` is missing.
-
 `BETTER_AUTH_SECRET` and `TOKEN_SECRET` must stay stable across deploys, or
 saved sessions and encrypted OAuth tokens stop working.
+
+## `production` environment
+
+Settings → Environments → `production`. Add required reviewers to gate deploys.
