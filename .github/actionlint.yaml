@@ -1,0 +1,4 @@
+# Labels provided by the self-hosted runner on the deploy host.
+self-hosted-runner:
+  labels:
+    - deploy

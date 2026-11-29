@@ -1,7 +1,8 @@
 name: Deploy
 
-# Only `workflow_run`: CI on main gates this, so a red commit never replaces
-# the running container. `workflow_dispatch` allows a manual re-deploy.
+# Runs on the self-hosted runner installed on the deploy host (192.168.1.14),
+# so there is no SSH step and no registry: the image is built and started
+# locally, next to the Docker engine that scans containers.
 on:
   workflow_run:
     workflows: [CI]
@@ -9,144 +10,73 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Never overlap deploys: two pushes in a row must land one after the other, and
-# an in-flight deploy must not be cancelled halfway.
+# Two pushes in a row are deployed one after the other; an in-flight deploy is
+# never cancelled halfway.
 concurrency:
   group: deploy-production
   cancel-in-progress: false
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
-
 jobs:
-  build-and-push:
+  deploy:
     if: >
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      digest: ${{ steps.push.outputs.digest }}
+    # The runner labelled `deploy` lives on the deploy host.
+    runs-on: [self-hosted, linux, x64, deploy]
+    # Its workspace is shared with the running app's directory, so keep the
+    # deployment files inside the workspace instead of /opt.
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - uses: docker/setup-buildx-action@v3
+      - name: Show target
+        run: |
+          echo "commit: ${{ github.event.workflow_run.head_sha || github.sha }}"
+          echo "docker: $(docker version --format '{{.Server.Version}}' 2>/dev/null || echo unavailable)"
 
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Derive image tags
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=raw,value=latest
-            type=sha,format=long,prefix=sha-
-
-      - name: Build and push
-        id: push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  deploy:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
-      - name: Set up SSH
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+      # The runner shares the host's Docker daemon, and the image is built here,
+      # so nothing has to travel over a network.
+      - name: Build image
         run: |
           set -euo pipefail
-          mkdir -p ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -p "${DEPLOY_PORT:-22}" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          docker build --tag source-tracking:latest --file Dockerfile .
 
-      - name: Copy compose file
+      - name: Deploy with compose
         env:
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          IMAGE_REF: source-tracking:latest
         run: |
           set -euo pipefail
-          ssh -i ~/.ssh/id_deploy -p "${DEPLOY_PORT:-22}" \
-            "${DEPLOY_USER}@${DEPLOY_HOST}" "mkdir -p '${DEPLOY_PATH}'"
-          scp -i ~/.ssh/id_deploy -P "${DEPLOY_PORT:-22}" \
-            docker-compose.prod.yml \
-            "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/docker-compose.yml"
+          deploy_dir="${DEPLOY_DIR:-/opt/source-tracking}"
+          mkdir -p "$deploy_dir"
 
-      # The server pulls a public package, so no registry credentials are needed
-      # there. If the package is private, set GHCR_USER / GHCR_TOKEN in .env.
-      - name: Deploy by digest
-        env:
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.build-and-push.outputs.digest }}
-        run: |
-          set -euo pipefail
-          ssh -i ~/.ssh/id_deploy -p "${DEPLOY_PORT:-22}" \
-            "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<REMOTE
-          set -euo pipefail
-          cd '${DEPLOY_PATH}'
-
-          # Runtime configuration lives in .env on the server, not in this repo.
-          if [ -f .env ]; then set -a; . ./.env; set +a; fi
-
-          if [ -n "\${GHCR_TOKEN:-}" ]; then
-            echo "\$GHCR_TOKEN" | docker login ghcr.io -u "\${GHCR_USER:-github}" --password-stdin
+          # Runtime configuration lives on the host, never in the repository.
+          if [ ! -f "$deploy_dir/.env" ]; then
+            echo "::error::$deploy_dir/.env is missing. Create it from .env.example first."
+            exit 1
           fi
 
-          export IMAGE_REF='${IMAGE_REF}'
-          docker compose pull
+          install -m 644 docker-compose.prod.yml "$deploy_dir/docker-compose.yml"
+          cd "$deploy_dir"
+
+          export IMAGE_REF
           docker compose up -d --remove-orphans
           docker image prune -f
-          REMOTE
 
       - name: Wait for health
-        env:
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           set -euo pipefail
-          SSH="ssh -i ~/.ssh/id_deploy -p ${DEPLOY_PORT:-22} ${DEPLOY_USER}@${DEPLOY_HOST}"
           for i in $(seq 1 30); do
-            status=$($SSH "docker inspect source-tracking --format '{{.State.Health.Status}}'" 2>/dev/null || echo unknown)
+            status=$(docker inspect source-tracking --format '{{.State.Health.Status}}' 2>/dev/null || echo unknown)
             echo "health: $status"
-            if [ "$status" = "healthy" ]; then exit 0; fi
+            [ "$status" = "healthy" ] && exit 0
             if [ "$status" = "unhealthy" ]; then
-              $SSH "docker logs --tail 50 source-tracking" || true
+              docker logs --tail 50 source-tracking || true
               exit 1
             fi
             sleep 5
           done
-          echo "container did not become healthy in time" >&2
-          $SSH "docker logs --tail 50 source-tracking" || true
+          echo "::error::container did not become healthy in time"
+          docker logs --tail 50 source-tracking || true
           exit 1

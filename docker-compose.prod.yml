@@ -1,11 +1,14 @@
-# Production compose. The image is built by CI and referenced by digest, so the
-# server never builds and `docker compose pull` is enough to deploy.
+# Production compose for the deploy host. The GitHub Actions runner on that
+# host builds `source-tracking:latest` locally and this file just runs it, so the
+# image never has to travel over a registry.
 #
-# Copy to the deploy host as `docker-compose.yml` together with a `.env` that
-# holds the runtime configuration (see .env.example).
+# The workflow installs this file as `<DEPLOY_DIR>/docker-compose.yml` next to a
+# `.env` that holds the runtime configuration (see .env.example).
 services:
   source-tracking:
-    image: ${IMAGE_REF:-ghcr.io/inontz/source-tracking:latest}
+    image: ${IMAGE_REF:-source-tracking:latest}
+    # Built on this host by the deploy workflow; never pull from a registry.
+    pull_policy: never
     container_name: source-tracking
     restart: unless-stopped
     ports:
