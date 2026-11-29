@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next'
-import { IBM_Plex_Mono, IBM_Plex_Sans_Thai } from 'next/font/google'
+import { IBM_Plex_Sans_Thai, JetBrains_Mono } from 'next/font/google'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 import './globals.css'
 
 const plexThai = IBM_Plex_Sans_Thai({
@@ -9,21 +11,19 @@ const plexThai = IBM_Plex_Sans_Thai({
   variable: '--font-plex-thai',
 })
 
-const plexMono = IBM_Plex_Mono({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-plex-mono',
+  variable: '--font-jetbrains-mono',
 })
 
 export const metadata: Metadata = {
-  title: 'Bastion — สแกนช่องโหว่ Repository',
-  description:
-    'เชื่อมต่อ GitLab หรือ GitHub แล้วสแกน repository เพื่อค้นหา secret ที่รั่วไหล dependency ที่มีช่องโหว่ โค้ดที่เสี่ยง และการตั้งค่าที่ไม่ปลอดภัย',
+  title: 'Source Tracking — สแกนช่องโหว่ Repository',
+  description: 'สแกน repository เพื่อหา secret, dependency ที่มีช่องโหว่, โค้ดที่เสี่ยง และการตั้งค่าที่ไม่ปลอดภัย',
 }
 
 export const viewport: Viewport = {
   colorScheme: 'dark',
-  themeColor: '#1a1f2b',
+  themeColor: '#262523',
 }
 
 export default function RootLayout({
@@ -32,9 +32,9 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="th" className={`dark bg-background ${plexThai.variable} ${plexMono.variable}`}>
+    <html lang="th" className={cn('dark bg-background', plexThai.variable, jetbrainsMono.variable)}>
       <body className="font-sans antialiased">
-        {children}
+        <TooltipProvider>{children}</TooltipProvider>
         <Toaster theme="dark" position="bottom-right" />
       </body>
     </html>

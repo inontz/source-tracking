@@ -15,7 +15,7 @@ const TITLES: { match: (p: string) => boolean; title: string }[] = [
 
 export function SiteHeader() {
   const pathname = usePathname()
-  const title = TITLES.find((t) => t.match(pathname))?.title ?? 'Bastion'
+  const title = TITLES.find((t) => t.match(pathname))?.title ?? 'Source Tracking'
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b">
@@ -23,11 +23,15 @@ export function SiteHeader() {
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
         <h1 className="font-medium">{title}</h1>
-        <Button asChild size="sm" variant="outline" className="ml-auto gap-1.5">
-          <Link href="/new">
-            <ScanSearch className="size-4" aria-hidden="true" />
-            สแกนใหม่
-          </Link>
+        <Button
+          render={<Link href="/new" />}
+          nativeButton={false}
+          size="sm"
+          variant="outline"
+          className="ml-auto gap-1.5"
+        >
+          <ScanSearch aria-hidden="true" />
+          สแกนใหม่
         </Button>
       </div>
     </header>

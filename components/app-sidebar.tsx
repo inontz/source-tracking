@@ -46,16 +46,17 @@ export function AppSidebar({ user }: { user: SessionUser }) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <Link href="/dashboard" onClick={closeOnMobile}>
-                <span className="flex aspect-square size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                  <ShieldHalf className="size-4" />
-                </span>
-                <span className="grid flex-1 text-left leading-tight">
-                  <span className="truncate font-mono text-sm font-semibold tracking-wide">BASTION</span>
-                  <span className="truncate text-xs text-muted-foreground">security scanner</span>
-                </span>
-              </Link>
+            <SidebarMenuButton
+              size="lg"
+              render={<Link href="/dashboard" onClick={closeOnMobile} />}
+            >
+              <span className="flex aspect-square size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <ShieldHalf className="size-4" />
+              </span>
+              <span className="grid flex-1 text-left leading-tight">
+                <span className="truncate font-mono text-sm font-semibold tracking-wide">SOURCE TRACKING</span>
+                <span className="truncate text-xs text-muted-foreground">security scanner</span>
+              </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -69,14 +70,12 @@ export function AppSidebar({ user }: { user: SessionUser }) {
               {NAV.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
-                    asChild
+                    render={<Link href={item.href} onClick={closeOnMobile} />}
                     tooltip={item.title}
                     isActive={isActive(pathname, item.href)}
                   >
-                    <Link href={item.href} onClick={closeOnMobile}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </Link>
+                    <item.icon />
+                    <span>{item.title}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

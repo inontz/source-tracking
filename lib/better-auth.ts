@@ -72,6 +72,14 @@ function buildAuth() {
     updateAge: 24 * 60 * 60,
   },
 
+  // Local username/password sign-in for the seeded demo account. Social
+  // providers stay optional and are registered only when .env has credentials.
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+    autoSignIn: true,
+  },
+
   socialProviders,
 
   account: {

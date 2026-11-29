@@ -2,12 +2,20 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2, ScanSearch } from 'lucide-react'
+import { Eye, EyeOff, ScanSearch } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import {
+  InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput,
+} from '@/components/ui/input-group'
+import { Spinner } from '@/components/ui/spinner'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api } from '@/lib/api-client'
-import { cn } from '@/lib/utils'
 
 type Mode = 'quick' | 'standard' | 'full'
 
@@ -47,118 +55,124 @@ export function NewScanForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6 rounded-lg border bg-card p-6">
-      <div className="flex flex-col gap-2">
-        <label htmlFor="repoUrl" className="text-sm font-medium">
-          Repository URL
-        </label>
-        <Input
-          id="repoUrl"
-          type="url"
-          required
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="https://github.com/owner/repo หรือ https://gitlab.com/group/repo"
-          value={repoUrl}
-          onChange={(e) => setRepoUrl(e.target.value)}
-        />
-        <p className="text-xs text-muted-foreground">
-          รองรับ GitHub และ GitLab (รวม subgroup) — repository ต้องเข้าถึงได้ หรือเชื่อมต่อบัญชีไว้แล้ว
-        </p>
-      </div>
+    <form onSubmit={handleSubmit}>
+      <Card>
+        <CardHeader>
+          <CardTitle>รายละเอียดการสแกน</CardTitle>
+          <CardDescription>วาง URL ของ GitHub หรือ GitLab แล้วเลือกความลึกของการตรวจสอบ</CardDescription>
+        </CardHeader>
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor="ref" className="text-sm font-medium">
-          Branch / Tag <span className="font-normal text-muted-foreground">ไม่บังคับ</span>
-        </label>
-        <Input
-          id="ref"
-          placeholder="main"
-          autoComplete="off"
-          spellCheck={false}
-          value={ref}
-          onChange={(e) => setRef(e.target.value)}
-        />
-      </div>
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">ระดับการสแกน</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {MODES.map((m) => (
-            <label
-              key={m.id}
-              className={cn(
-                'flex cursor-pointer flex-col gap-1 rounded-lg border p-3 text-sm transition-colors',
-                mode === m.id ? 'border-primary bg-primary/5' : 'hover:bg-accent',
-              )}
-            >
-              <input
-                type="radio"
-                name="mode"
-                value={m.id}
-                checked={mode === m.id}
-                onChange={() => setMode(m.id)}
-                className="sr-only"
+        <CardContent>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="repoUrl">Repository URL</FieldLabel>
+              <Input
+                id="repoUrl"
+                type="url"
+                required
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://github.com/owner/repo หรือ https://gitlab.com/group/repo"
+                value={repoUrl}
+                onChange={(e) => setRepoUrl(e.target.value)}
               />
-              <span className="font-medium">{m.title}</span>
-              <span className="font-mono text-xs text-muted-foreground">{m.desc}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+              <FieldDescription>
+                รองรับ GitHub และ GitLab (รวม subgroup) — repository ต้องเข้าถึงได้ หรือเชื่อมต่อบัญชีไว้แล้ว
+              </FieldDescription>
+            </Field>
 
-      {mode === 'full' ? (
-        <div className="flex flex-col gap-2">
-          <label htmlFor="dockerfile" className="text-sm font-medium">
-            Dockerfile <span className="font-normal text-muted-foreground">ไม่บังคับ</span>
-          </label>
-          <Input
-            id="dockerfile"
-            placeholder="Dockerfile"
-            autoComplete="off"
-            spellCheck={false}
-            value={dockerfile}
-            onChange={(e) => setDockerfile(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">ปล่อยว่างเพื่อตรวจหาอัตโนมัติ</p>
-        </div>
-      ) : null}
+            <Field>
+              <FieldLabel htmlFor="ref">
+                Branch / Tag <span className="font-normal text-muted-foreground">ไม่บังคับ</span>
+              </FieldLabel>
+              <Input
+                id="ref"
+                placeholder="main"
+                autoComplete="off"
+                spellCheck={false}
+                value={ref}
+                onChange={(e) => setRef(e.target.value)}
+              />
+            </Field>
 
-      <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-          ใช้ Personal Access Token ด้วยตัวเอง
-        </summary>
-        <div className="mt-3 flex flex-col gap-2">
-          <div className="flex gap-2">
-            <Input
-              type={showToken ? 'text' : 'password'}
-              placeholder="github_pat_… / glpat-…"
-              autoComplete="off"
-              spellCheck={false}
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-            />
-            <Button type="button" variant="outline" onClick={() => setShowToken((v) => !v)}>
-              {showToken ? 'ซ่อน' : 'แสดง'}
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            token จะถูกใช้เฉพาะตอน clone และไม่ถูกบันทึก
-          </p>
-        </div>
-      </details>
+            <FieldSet>
+              <FieldLegend>ระดับการสแกน</FieldLegend>
+              <ToggleGroup
+                value={[mode]}
+                onValueChange={(value) => {
+                  if (value[0]) setMode(value[0] as Mode)
+                }}
+                variant="outline"
+                spacing={2}
+                className="w-full"
+              >
+                {MODES.map((m) => (
+                  <ToggleGroupItem key={m.id} value={m.id} className="h-auto flex-1 flex-col items-start gap-1 px-3 py-2.5">
+                    <span className="font-medium">{m.title}</span>
+                    <span className="font-mono text-xs text-muted-foreground">{m.desc}</span>
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </FieldSet>
 
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={pending} className="gap-2">
-          {pending ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <ScanSearch className="size-4" aria-hidden="true" />
-          )}
-          เริ่มสแกน
-        </Button>
-        <span className="text-xs text-muted-foreground">สแกนจะทำงานเบื้องหลัง</span>
-      </div>
+            {mode === 'full' ? (
+              <Field>
+                <FieldLabel htmlFor="dockerfile">
+                  Dockerfile <span className="font-normal text-muted-foreground">ไม่บังคับ</span>
+                </FieldLabel>
+                <Input
+                  id="dockerfile"
+                  placeholder="Dockerfile"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={dockerfile}
+                  onChange={(e) => setDockerfile(e.target.value)}
+                />
+                <FieldDescription>ปล่อยว่างเพื่อตรวจหาอัตโนมัติ</FieldDescription>
+              </Field>
+            ) : null}
+          </FieldGroup>
+
+          <details className="mt-6 border-t pt-4 text-sm">
+            <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+              ใช้ Personal Access Token ด้วยตัวเอง
+            </summary>
+            <Field className="mt-4">
+              <FieldLabel htmlFor="token">Personal Access Token</FieldLabel>
+              <InputGroup>
+                <InputGroupInput
+                  id="token"
+                  type={showToken ? 'text' : 'password'}
+                  placeholder="github_pat_… / glpat-…"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    type="button"
+                    size="icon-xs"
+                    aria-label={showToken ? 'ซ่อน token' : 'แสดง token'}
+                    onClick={() => setShowToken((v) => !v)}
+                  >
+                    {showToken ? <EyeOff /> : <Eye />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+              <FieldDescription>token จะถูกใช้เฉพาะตอน clone และไม่ถูกบันทึก</FieldDescription>
+            </Field>
+          </details>
+        </CardContent>
+
+        <CardFooter className="flex-wrap gap-3">
+          <Button type="submit" disabled={pending}>
+            {pending ? <Spinner data-icon="inline-start" /> : <ScanSearch data-icon="inline-start" aria-hidden="true" />}
+            เริ่มสแกน
+          </Button>
+          <span className="text-xs text-muted-foreground">สแกนจะทำงานเบื้องหลัง</span>
+        </CardFooter>
+      </Card>
     </form>
   )
 }

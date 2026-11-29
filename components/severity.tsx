@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import type { Severity } from '@/lib/types'
 
@@ -9,34 +10,20 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
   unknown: 'Unknown',
 }
 
-const BADGE_STYLE: Record<Severity, string> = {
-  critical: 'bg-destructive text-destructive-foreground',
-  high: 'bg-primary text-primary-foreground',
-  medium: 'border border-primary/50 text-primary',
-  low: 'border border-border text-muted-foreground',
-  unknown: 'border border-border text-muted-foreground',
-}
-
 const BAR_STYLE: Record<Severity, string> = {
-  critical: 'bg-destructive',
-  high: 'bg-primary',
-  medium: 'bg-primary/45',
-  low: 'bg-muted-foreground/40',
-  unknown: 'bg-muted-foreground/25',
+  critical: 'bg-sev-critical',
+  high: 'bg-sev-high',
+  medium: 'bg-sev-medium',
+  low: 'bg-sev-low',
+  unknown: 'bg-sev-unknown',
 }
 
 export function SeverityBadge({ severity, className }: { severity: string; className?: string }) {
-  const s = (severity in BADGE_STYLE ? severity : 'low') as Severity
+  const s = (severity in SEVERITY_LABEL ? severity : 'low') as Severity
   return (
-    <span
-      className={cn(
-        'inline-flex h-5 shrink-0 items-center rounded px-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider',
-        BADGE_STYLE[s],
-        className,
-      )}
-    >
+    <Badge variant={s} className={cn('w-16 justify-center font-mono text-[11px] uppercase tracking-wider', className)}>
       {SEVERITY_LABEL[s]}
-    </span>
+    </Badge>
   )
 }
 

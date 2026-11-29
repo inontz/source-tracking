@@ -28,7 +28,7 @@
 
 - **Next.js 15** (App Router, React 19) — UI และ API routes อยู่ในโปรเจกต์เดียว
 - **Bun** — runtime, package manager และตัวรัน production
-- **shadcn/ui + Tailwind CSS 4** — คอมโพเนนต์ UI
+- **shadcn/ui (Base UI) + Tailwind CSS 4** — คอมโพเนนต์ UI ใช้ preset `b3lEPbc7F` (`base-lyra`, `taupe`, `remixicon`, `jetbrains-mono`)
 - **node:sqlite** — ฐานข้อมูลในตัว ไม่ต้องมี service แยก
 
 ### สิ่งที่ต้องมี
@@ -66,6 +66,17 @@ bun run build
 bun run start      # หรือรัน standalone: bun .next/standalone/server.js
 ```
 
+> ถ้ารัน `bun run build` ขณะที่ `bun run dev` ยังเปิดอยู่ ต้อง restart dev อีกครั้ง เพราะ build เขียนทับ `.next`
+
+## เข้าสู่ระบบ
+
+หน้าแรกมีปุ่ม **เข้าสู่ระบบ** เพียงจุดเดียว จะไปที่ `/login` ซึ่งรวมทั้งฟอร์ม username/password และปุ่ม GitLab OAuth ไว้ในหน้าเดียว (ปุ่ม GitLab แสดงก็ต่อเมื่อตั้ง credential ใน `.env`)
+
+- **username/password** — Better Auth เก็บรหัสผ่านแบบ hash ใน SQLite ตาราง `user`/`account`
+- **GitLab OAuth** — ใช้ `GITLAB_CLIENT_ID` / `GITLAB_CLIENT_SECRET` จาก `.env`  callback คือ `<BETTER_AUTH_URL>/api/auth/callback/gitlab`
+- **บัญชีทดลอง** (mock): `demo@source.local` / `demo12345` — สร้างหรือเช็คซ้ำได้ด้วย `bun scripts/seed-demo.ts` (idempotent)
+
+รายละเอียดเพิ่มเติมดูที่ [docs/auth.md](docs/auth.md)
 
 ## รันบน Docker
 
@@ -102,6 +113,10 @@ GITLAB_TOKEN=
 
 # ตั้งครั้งเดียวแล้วเก็บไว้ — ใช้เข้ารหัส token ในฐานข้อมูล
 TOKEN_SECRET=
+
+# Better Auth (login แบบ username/password + OAuth)
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=https://your-domain
 ```
 
 > เข้ารหัสคีย์: ถ้าไม่ตั้ง `TOKEN_SECRET` ระบบจะสร้างไฟล์ `data/.token-key` ให้อัตโนมัติ
@@ -236,6 +251,9 @@ token ที่กรอกมากับคำขอ → OAuth ที่เช
 | `GITLAB_CLIENT_ID` / `GITLAB_CLIENT_SECRET` | — | OAuth App ของ GitLab |
 | `GITHUB_BASE_URL` / `GITLAB_BASE_URL` | `https://github.com` / `https://gitlab.com` | สำหรับ self-hosted |
 | `TOKEN_SECRET` | สร้างอัตโนมัติ | คีย์เข้ารหัส token ที่เก็บในฐานข้อมูล |
+| `BETTER_AUTH_SECRET` | development fallback | คีย์เซ็น session / เข้ารหัสข้อมูล login (ตั้งจริงก่อน production) |
+| `BETTER_AUTH_URL` | `PUBLIC_BASE_URL` หรือ `http://localhost:4173` | base URL สำหรับ callback ของ Better Auth |
+| `DEMO_EMAIL` / `DEMO_PASSWORD` | `demo@source.local` / `demo12345` | บัญชีทดลองที่ `scripts/seed-demo.ts` สร้าง |
 | `SESSION_TTL_MS` | 30 วัน | อายุของ session ที่ผูกบัญชี OAuth |
 | `GITHUB_TOKEN` / `GITLAB_TOKEN` | — | token ระดับเซิร์ฟเวอร์ (สำรอง) |
 
@@ -247,8 +265,11 @@ token ที่กรอกมากับคำขอ → OAuth ที่เช
 | `GET` | `/api/connections` | บัญชีที่เชื่อมไว้ใน session นี้ |
 | `DELETE` | `/api/connections/:provider` | ยกเลิกการเชื่อมต่อ |
 | `POST` | `/api/logout` | ลบ session และทุก connection |
-| `GET` | `/api/auth/:provider/start` | เริ่ม OAuth flow |
-| `GET` | `/api/auth/:provider/callback` | รับ callback จาก provider |
+| `GET` | `/api/connect/:provider/start` | เริ่ม OAuth flow สำหรับเชื่อมบัญชี Git |
+| `GET` | `/api/connect/:provider/callback` | รับ callback จาก provider |
+| `POST` | `/api/auth/sign-in/email` | login ด้วย username/password (Better Auth) |
+| `POST` | `/api/auth/sign-in/social` | login ด้วย GitLab OAuth (Better Auth) |
+| `POST` | `/api/auth/sign-out` | ออกจากระบบ |
 | `GET` | `/api/dashboard` | สถิติภาพรวมสำหรับแดชบอร์ด |
 | `GET` | `/api/scans` | รายการ scan ทั้งหมด |
 | `POST` | `/api/scans` | สร้าง scan ใหม่ `{ repoUrl, ref?, mode?, dockerfile?, token? }` |
@@ -264,16 +285,23 @@ token ที่กรอกมากับคำขอ → OAuth ที่เช
 
 ```
 app/                        Next.js App Router
-  page.tsx                  แดชบอร์ด
-  new/page.tsx              หน้าสแกนใหม่ (OAuth + PAT)
-  scans/page.tsx            ประวัติการสแกน
-  scan/[id]/page.tsx        รายละเอียด + live progress (SSE)
-  api/                      REST + SSE + OAuth routes
+  page.tsx                  หน้าแรก (วิธีใช้ + ปุ่มเข้าสู่ระบบ)
+  login/page.tsx            หน้า login (password + GitLab OAuth)
+  (app)/layout.tsx          sidebar/header สำหรับหน้าที่ล็อกอินแล้ว
+  (app)/dashboard/page.tsx  ภาพรวม repository + สถิติ
+  (app)/new/page.tsx        หน้าสแกนใหม่
+  (app)/scans/page.tsx      ประวัติการสแกน
+  (app)/scans/[id]/page.tsx รายงานผล + สถานะแบบ SSE
+  api/                      REST + SSE + OAuth + Better Auth routes
 components/
-  app-shell.tsx             sidebar + สถานะ Docker
-  scan-bits.tsx             score ring, severity bars, badges
-  ui/                       shadcn/ui components
+  login-form.tsx            ฟอร์ม login
+  app-sidebar.tsx           sidebar + สถานะ Docker + user menu
+  new-scan-form.tsx         ฟอร์มสแกนใหม่
+  severity.tsx              severity badge/bar
+  ui/                       shadcn/ui components (Base UI, preset base-lyra)
 lib/
+  better-auth.ts            Better Auth + email/password + social providers
+  auth.ts                   token ชั่วคราวสำหรับแต่ละ scan
   config.ts                 ค่าตั้งต้นทั้งหมด
   db.ts                     สคีมา SQLite (node:sqlite)
   store.ts                  query layer
@@ -283,6 +311,9 @@ lib/
   repo.ts                   ตรวจสอบและ normalize URL ของ repo
   oauth.ts / connections.ts OAuth flow + token ที่เข้ารหัส
   report.ts                 เทมเพลต HTML/Markdown report
+scripts/
+  seed-demo.ts              สร้างบัญชีทดลอง (idempotent)
+.migration/                 บันทึกการย้าย Radix → Base UI
 ```
 
 > หมายเหตุสถาปัตยกรรม: Next.js แยก module ต่อ route queue ของ scan และ event bus

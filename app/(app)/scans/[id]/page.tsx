@@ -3,10 +3,19 @@
 import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ExternalLink, FileCode2, Loader2, Trash2 } from 'lucide-react'
+import { ArrowLeft, ExternalLink, FileCode2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { SeverityBadge, SeverityBar, scoreGrade, scoreTone } from '@/components/severity'
+import {
+  Accordion, AccordionContent, AccordionItem, AccordionTrigger,
+} from '@/components/ui/accordion'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription,
+} from '@/components/ui/empty'
+import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/lib/api-client'
 import { cn } from '@/lib/utils'
@@ -74,8 +83,8 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
       <div className="mx-auto flex max-w-2xl flex-col items-start gap-4 px-4 py-16">
         <h1 className="text-xl font-semibold">โหลดผลการสแกนไม่สำเร็จ</h1>
         <p className="text-sm text-muted-foreground">{error}</p>
-        <Button asChild variant="outline">
-          <Link href="/dashboard">กลับแดชบอร์ด</Link>
+        <Button render={<Link href="/dashboard" />} nativeButton={false} variant="outline">
+          กลับแดชบอร์ด
         </Button>
       </div>
     )
@@ -84,7 +93,7 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
   if (!scan) {
     return (
       <div className="grid min-h-dvh place-items-center">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        <Spinner className="size-6 text-muted-foreground" />
       </div>
     )
   }
@@ -104,50 +113,55 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
     value === 'all' ? findings : findings.filter((f) => f.category === value)
 
   return (
-    <div className="flex w-full flex-col gap-8">
-      <div className="flex items-center justify-between gap-4">
-        <Button asChild variant="ghost" size="sm" className="gap-1.5">
-          <Link href="/dashboard"><ArrowLeft className="size-4" />กลับแดชบอร์ด</Link>
+    <div className="flex w-full flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button render={<Link href="/dashboard" />} nativeButton={false} variant="ghost" size="sm" className="-ml-2 gap-1.5">
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          กลับแดชบอร์ด
         </Button>
         <Button variant="ghost" size="sm" onClick={handleDelete} className="gap-1.5 text-muted-foreground">
-          <Trash2 className="size-4" aria-hidden="true" />
+          <Trash2 data-icon="inline-start" aria-hidden="true" />
           ลบผลสแกน
         </Button>
       </div>
-        <section className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <a
-              href={scan.repo_url}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 font-mono text-sm text-primary hover:underline"
-            >
-              {scan.owner}/{scan.name}
-              <ExternalLink className="size-3" aria-hidden="true" />
-            </a>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span>{scan.provider}</span>
-              {scan.commit_sha ? <span className="font-mono">{scan.commit_sha.slice(0, 7)}</span> : null}
-              <span>{scan.options?.mode || 'standard'} mode</span>
-              <span>สแกน {timeAgo(scan.finished_at || scan.created_at)}</span>
-            </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
-            <div className="flex items-center gap-3 rounded-lg border bg-card px-5 py-4">
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
+          <a
+            href={scan.repo_url}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1.5 font-mono text-sm font-medium text-primary hover:underline"
+          >
+            {scan.owner}/{scan.name}
+            <ExternalLink className="size-3" aria-hidden="true" />
+          </a>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <Badge variant="secondary">{scan.provider}</Badge>
+            {scan.commit_sha ? <Badge variant="outline" className="font-mono">{scan.commit_sha.slice(0, 7)}</Badge> : null}
+            <Badge variant="outline" className="font-mono">{scan.options?.mode || 'standard'}</Badge>
+            <span>สแกน {timeAgo(scan.finished_at || scan.created_at)}</span>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
+          <Card>
+            <CardContent className="flex items-center gap-4 px-5 py-4">
               <span className={cn('font-mono text-4xl font-semibold tabular-nums', scoreTone(score))}>
                 {scoreGrade(score)}
               </span>
-              <div className="flex flex-col">
+              <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium">Security score</span>
-                <span className="text-xs text-muted-foreground">{score} / 100</span>
+                <span className="font-mono text-xs text-muted-foreground">{score} / 100</span>
               </div>
-            </div>
+            </CardContent>
+          </Card>
 
-            <div className="flex flex-col gap-2 rounded-lg border bg-card px-5 py-4">
+          <Card>
+            <CardContent className="flex flex-col gap-3 px-5 py-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="font-mono uppercase tracking-widest">Findings</span>
-                <span className="tabular-nums">{findings.length}</span>
+                <span className="font-mono tabular-nums">{findings.length}</span>
               </div>
               <SeverityBar counts={counts} />
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
@@ -158,85 +172,102 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
                   </span>
                 ))}
               </div>
-            </div>
-          </div>
-        </section>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
 
-        {repo ? (
-          <section className="flex flex-col gap-3">
-            <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Repository</h2>
-            <div className="flex flex-col gap-4 rounded-lg border bg-card p-5">
-              {repo.languages.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  {repo.languages.slice(0, 5).map((l) => (
-                    <div key={l.name} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-3 text-sm">
-                      <span className="truncate text-muted-foreground">{l.name}</span>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${l.percent}%` }} />
-                      </div>
-                      <span className="text-right font-mono text-xs tabular-nums">{l.percent}%</span>
+      {repo ? (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Repository</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {repo.languages.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                {repo.languages.slice(0, 5).map((l) => (
+                  <div key={l.name} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-3 text-sm">
+                    <span className="truncate text-muted-foreground">{l.name}</span>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${l.percent}%` }} />
                     </div>
-                  ))}
-                </div>
-              ) : null}
+                    <span className="text-right font-mono text-xs tabular-nums">{l.percent}%</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
 
-              {(repo.runtimes.length > 0 || repo.tooling.length > 0 || repo.manifests.length > 0) ? (
-                <div className="flex flex-wrap gap-2">
-                  {repo.runtimes.map((r) => (
-                    <span key={r.name} className="rounded border px-2 py-0.5 font-mono text-xs">
-                      {r.name} {r.version}
-                    </span>
-                  ))}
-                  {repo.tooling.slice(0, 4).map((t) => (
-                    <span key={t.name} className="rounded border px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                      {t.name}{t.version ? ` ${t.version}` : ''}
-                    </span>
-                  ))}
-                  {repo.manifests.map((m) => (
-                    <span key={m} className="rounded border border-dashed px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                      {m}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </section>
-        ) : null}
+            {repo.runtimes.length > 0 || repo.tooling.length > 0 || repo.manifests.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {repo.runtimes.map((r) => (
+                  <Badge key={r.name} variant="secondary" className="font-mono">
+                    {r.name} {r.version}
+                  </Badge>
+                ))}
+                {repo.tooling.slice(0, 4).map((t) => (
+                  <Badge key={t.name} variant="outline" className="font-mono text-muted-foreground">
+                    {t.name}{t.version ? ` ${t.version}` : ''}
+                  </Badge>
+                ))}
+                {repo.manifests.map((m) => (
+                  <Badge key={m} variant="outline" className="border-dashed font-mono text-muted-foreground">
+                    {m}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
 
-        <section className="flex flex-col gap-4">
-          <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">สิ่งที่พบ</h2>
-          <Tabs defaultValue="all">
-            <TabsList>
-              {CATEGORIES.map((c) => (
-                <TabsTrigger key={c.value} value={c.value}>
-                  {c.label}
-                  <span className="ml-1.5 font-mono text-xs text-muted-foreground">
-                    {byCategory(c.value).length}
-                  </span>
-                </TabsTrigger>
-              ))}
-            </TabsList>
+      <section className="flex min-w-0 flex-col gap-4">
+        <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">สิ่งที่พบ</h2>
+        <Tabs defaultValue="all">
+          <TabsList className="max-w-full overflow-x-auto">
+            {CATEGORIES.map((c) => (
+              <TabsTrigger key={c.value} value={c.value}>
+                {c.label}
+                <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                  {byCategory(c.value).length}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
-            {CATEGORIES.map((c) => {
-              const items = byCategory(c.value)
-              return (
-                <TabsContent key={c.value} value={c.value} className="mt-4">
-                  {items.length === 0 ? (
-                    <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-                      ไม่พบข้อพบในหมวดนี้
-                    </div>
-                  ) : (
-                    <ul className="flex flex-col gap-2">
-                      {items.map((f) => (
-                        <FindingItem key={f.id} finding={f} repoUrl={scan.repo_url} sha={scan.commit_sha} />
-                      ))}
-                    </ul>
-                  )}
-                </TabsContent>
-              )
-            })}
-          </Tabs>
-        </section>
+          {CATEGORIES.map((c) => {
+            const items = byCategory(c.value)
+            return (
+              <TabsContent key={c.value} value={c.value} className="mt-4">
+                {items.length === 0 ? (
+                  <Card className="border-dashed">
+                    <CardContent>
+                      <Empty>
+                        <EmptyHeader>
+                          <EmptyMedia variant="icon">
+                            <FileCode2 />
+                          </EmptyMedia>
+                          <EmptyTitle>ไม่พบข้อพบในหมวดนี้</EmptyTitle>
+                          <EmptyDescription>หมวด {c.label} ไม่มีรายการที่ต้องแก้ไข</EmptyDescription>
+                        </EmptyHeader>
+                      </Empty>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <Card>
+                    <CardContent className="p-2">
+                      <Accordion multiple>
+                        {items.map((f) => (
+                          <FindingItem key={f.id} finding={f} repoUrl={scan.repo_url} sha={scan.commit_sha} />
+                        ))}
+                      </Accordion>
+                    </CardContent>
+                  </Card>
+                )}
+              </TabsContent>
+            )
+          })}
+        </Tabs>
+      </section>
     </div>
   )
 }
@@ -244,22 +275,21 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
 function FindingItem({ finding: f, repoUrl, sha }: { finding: Finding; repoUrl: string; sha: string | null }) {
   const href = fileUrl(repoUrl, sha, f.file, f.line)
   return (
-    <li>
-      <details className="group rounded-lg border bg-card open:border-primary/30">
-        <summary className="flex cursor-pointer list-none items-start gap-3 p-4 [&::-webkit-details-marker]:hidden">
-          <SeverityBadge severity={f.severity} className="mt-0.5 w-16 justify-center" />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-pretty font-medium leading-snug">{f.title}</span>
-            {f.file ? (
-              <span className="flex items-center gap-1 truncate font-mono text-xs text-muted-foreground">
-                <FileCode2 className="size-3 shrink-0" aria-hidden="true" />
-                {f.file}
-                {f.line ? `:${f.line}` : ''}
-              </span>
-            ) : null}
-          </div>
-        </summary>
-        <div className="flex flex-col gap-4 border-t px-4 py-4 text-sm">
+    <AccordionItem value={f.id}>
+      <AccordionTrigger className="items-start gap-3 px-3 py-3 hover:no-underline">
+        <SeverityBadge severity={f.severity} className="mt-0.5" />
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left">
+          <span className="text-pretty font-medium leading-snug">{f.title}</span>
+          {f.file ? (
+            <span className="flex max-w-full items-center gap-1 truncate font-mono text-xs font-normal text-muted-foreground">
+              <FileCode2 className="size-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">{f.file}{f.line ? `:${f.line}` : ''}</span>
+            </span>
+          ) : null}
+        </span>
+      </AccordionTrigger>
+      <AccordionContent className="px-3 pb-3">
+        <div className="flex flex-col gap-3 border-t pt-3 text-sm">
           {f.description ? (
             <p className="whitespace-pre-line leading-relaxed text-muted-foreground">{f.description}</p>
           ) : null}
@@ -283,7 +313,7 @@ function FindingItem({ finding: f, repoUrl, sha }: { finding: Finding; repoUrl: 
             {f.rule_id ? <span className="font-mono text-muted-foreground">{f.rule_id}</span> : null}
           </div>
         </div>
-      </details>
-    </li>
+      </AccordionContent>
+    </AccordionItem>
   )
 }

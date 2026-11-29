@@ -33,18 +33,16 @@ export function UserMenu({ user }: { user: SessionUser }) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
-          <Avatar className="size-8 rounded-md">
-            {user.image ? <AvatarImage src={user.image} alt="" /> : null}
-            <AvatarFallback className="rounded-md bg-secondary text-xs">{initials}</AvatarFallback>
-          </Avatar>
-          <span className="grid flex-1 text-left leading-tight">
-            <span className="truncate text-sm font-medium">{name}</span>
-            <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-          </span>
-          <ChevronRight className="ml-auto size-4 shrink-0 opacity-60" />
-        </SidebarMenuButton>
+      <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}>
+        <Avatar className="size-8 rounded-md">
+          {user.image ? <AvatarImage src={user.image} alt="" /> : null}
+          <AvatarFallback className="rounded-md bg-secondary text-xs">{initials}</AvatarFallback>
+        </Avatar>
+        <span className="grid flex-1 text-left leading-tight">
+          <span className="truncate text-sm font-medium">{name}</span>
+          <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+        </span>
+        <ChevronRight className="ml-auto size-4 shrink-0 opacity-60" />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" side="right" className="w-56">
