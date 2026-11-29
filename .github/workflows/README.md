@@ -34,6 +34,15 @@ It is registered with the labels `self-hosted, linux, x64, deploy` and mounts
 The registration token in `.env` is only needed for the first registration; the
 runner state volume keeps it across restarts.
 
+Two settings matter and are easy to get wrong:
+
+- `EPHEMERAL: "false"` with `DISABLE_AUTOMATIC_DEREGISTRATION: "true"`. An
+  ephemeral runner deregisters itself after every job and then fails to
+  reconnect with "runner registration has been deleted".
+- `/opt/source-tracking` must be mounted into the runner container. The job
+  reads `.env` and writes `docker-compose.yml` there, and without the mount it
+  sees the container's filesystem instead of the host's.
+
 To move the runner to a new repository, mint a token and reset the state:
 
 ```bash
