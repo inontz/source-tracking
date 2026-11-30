@@ -1,6 +1,6 @@
 {
   "name": "source-tracking",
-  "version": "2.3.4",
+  "version": "2.4.0",
   "private": true,
   "description": "Scan GitHub/GitLab repositories for security issues, build container images, and scan them.",
   "scripts": {
