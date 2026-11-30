@@ -155,15 +155,22 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
   }
 
   const stats = scan.stats
+  // A running scan can have a partial `stats` object — never assume nested
+  // shapes exist, otherwise the report page crashes mid-scan.
+  const bySeverity = (stats?.bySeverity ?? {}) as Partial<Record<keyof typeof counts, number>>
   const counts = {
-    critical: stats?.bySeverity.critical ?? 0,
-    high: stats?.bySeverity.high ?? 0,
-    medium: stats?.bySeverity.medium ?? 0,
-    low: stats?.bySeverity.low ?? 0,
-    unknown: stats?.bySeverity.unknown ?? 0,
+    critical: bySeverity.critical ?? 0,
+    high: bySeverity.high ?? 0,
+    medium: bySeverity.medium ?? 0,
+    low: bySeverity.low ?? 0,
+    unknown: bySeverity.unknown ?? 0,
   }
   const score = scan.score ?? 0
   const repo = stats?.repo ?? null
+  const languages = Array.isArray(repo?.languages) ? repo.languages : []
+  const runtimes = Array.isArray(repo?.runtimes) ? repo.runtimes : []
+  const tooling = Array.isArray(repo?.tooling) ? repo.tooling : []
+  const manifests = Array.isArray(repo?.manifests) ? repo.manifests : []
 
   const byCategory = (value: string) =>
     value === 'all' ? findings : findings.filter((f) => f.category === value)
@@ -273,9 +280,9 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
             <CardTitle className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Repository</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            {repo.languages.length > 0 ? (
+            {languages.length > 0 ? (
               <div className="flex flex-col gap-2">
-                {repo.languages.slice(0, 5).map((l) => (
+                {languages.slice(0, 5).map((l) => (
                   <div key={l.name} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-3 text-sm">
                     <span className="truncate text-muted-foreground">{l.name}</span>
                     <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -287,19 +294,19 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
               </div>
             ) : null}
 
-            {repo.runtimes.length > 0 || repo.tooling.length > 0 || repo.manifests.length > 0 ? (
+            {runtimes.length > 0 || tooling.length > 0 || manifests.length > 0 ? (
               <div className="flex flex-wrap gap-2">
-                {repo.runtimes.map((r) => (
+                {runtimes.map((r) => (
                   <Badge key={r.name} variant="secondary" className="font-mono">
                     {r.name} {r.version}
                   </Badge>
                 ))}
-                {repo.tooling.slice(0, 4).map((t) => (
+                {tooling.slice(0, 4).map((t) => (
                   <Badge key={t.name} variant="outline" className="font-mono text-muted-foreground">
                     {t.name}{t.version ? ` ${t.version}` : ''}
                   </Badge>
                 ))}
-                {repo.manifests.map((m) => (
+                {manifests.map((m) => (
                   <Badge key={m} variant="outline" className="border-dashed font-mono text-muted-foreground">
                     {m}
                   </Badge>
