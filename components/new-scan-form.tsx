@@ -79,12 +79,12 @@ export function NewScanForm() {
     return () => { cancelled = true }
   }, [])
 
+  // The item's value is the repository URL, its label is what the user sees.
+  // This way a selection always produces a valid URL for the readiness check.
   const groups = [
-    { value: 'github', label: 'GitHub', items: repos.filter((r) => r.provider === 'github').map((r) => r.fullName) },
-    { value: 'gitlab', label: 'GitLab', items: repos.filter((r) => r.provider === 'gitlab').map((r) => r.fullName) },
+    { value: 'github', label: 'GitHub', items: repos.filter((r) => r.provider === 'github').map((r) => ({ label: r.fullName, value: r.url })) },
+    { value: 'gitlab', label: 'GitLab', items: repos.filter((r) => r.provider === 'gitlab').map((r) => ({ label: r.fullName, value: r.url })) },
   ].filter((g) => g.items.length > 0)
-
-  const selectedName = repos.find((r) => r.url === repoUrl)?.fullName ?? null
 
   useEffect(() => {
     if (!checking) return
@@ -152,11 +152,16 @@ export function NewScanForm() {
                   <FieldLabel htmlFor="repoPicker">Repository</FieldLabel>
                   <Combobox
                     items={groups}
-                    itemToStringValue={(item: any) => (typeof item === 'string' ? item : item?.value ?? '')}
-                    onInputValueChange={(value) => setRepoUrl(value.trim())}
-                    onValueChange={(value) => {
-                      const found = repos.find((r) => r.fullName === value)
-                      if (found) setRepoUrl(found.url)
+                    itemToStringValue={(item: any) => (typeof item === 'string' ? item : item?.label ?? item?.value ?? '')}
+                    // Only treat typed URLs as input — selecting an item also
+                    // updates the input text to its label, which is not a URL.
+                    onInputValueChange={(value) => {
+                      const v = value.trim()
+                      if (/^(https?:\/\/|git@|[a-z0-9.-]+\.[a-z]{2,}\/)/i.test(v)) setRepoUrl(v)
+                    }}
+                    onValueChange={(value: any) => {
+                      const url = typeof value === 'string' ? value : value?.value
+                      if (url) setRepoUrl(url)
                     }}
                   >
                     <ComboboxInput
@@ -172,8 +177,8 @@ export function NewScanForm() {
                           <ComboboxGroup key={group.value} items={group.items}>
                             <ComboboxLabel>{group.label}</ComboboxLabel>
                             <ComboboxCollection>
-                              {(item: string) => (
-                                <ComboboxItem key={item} value={item}>{item}</ComboboxItem>
+                              {(item: { label: string; value: string }) => (
+                                <ComboboxItem key={item.value} value={item}>{item.label}</ComboboxItem>
                               )}
                             </ComboboxCollection>
                           </ComboboxGroup>
