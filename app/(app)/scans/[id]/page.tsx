@@ -9,6 +9,7 @@ import { SeverityBadge, SeverityBar, scoreGrade, scoreTone } from '@/components/
 import {
   Accordion, AccordionContent, AccordionItem, AccordionTrigger,
 } from '@/components/ui/accordion'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -32,6 +33,13 @@ const CATEGORIES = [
   { value: 'misconfig', label: 'Config' },
   { value: 'image', label: 'Container' },
 ] as const
+
+const STATUS_LABEL: Record<string, string> = {
+  queued: 'รอคิว', running: 'กำลังสแกน', completed: 'สแกนเสร็จ', failed: 'ล้มเหลว', cancelled: 'ยกเลิก',
+}
+const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+  queued: 'secondary', running: 'default', completed: 'default', failed: 'destructive', cancelled: 'outline',
+}
 
 const STAGE_LABELS: Record<string, string> = {
   prepare: 'เตรียม checkout',
@@ -188,9 +196,19 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
             <Badge variant="secondary">{scan.provider}</Badge>
             {scan.commit_sha ? <Badge variant="outline" className="font-mono">{scan.commit_sha.slice(0, 7)}</Badge> : null}
             <Badge variant="outline" className="font-mono">{scan.options?.mode || 'standard'}</Badge>
+            <Badge variant={STATUS_VARIANT[scan.status] || 'outline'}>
+              {STATUS_LABEL[scan.status] || scan.status}
+            </Badge>
             <span>สแกน {timeAgo(scan.finished_at || scan.created_at)}</span>
           </div>
         </div>
+
+        {scan.error ? (
+          <Alert variant="destructive">
+            <AlertTitle>การสแกนไม่สำเร็จ</AlertTitle>
+            <AlertDescription className="break-words">{scan.error}</AlertDescription>
+          </Alert>
+        ) : null}
 
         {active ? (
           <Card>
@@ -292,6 +310,26 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
         </Card>
       ) : null}
 
+      {events.length > 0 && !active ? (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="font-mono text-xs uppercase tracking-widest text-muted-foreground">ลำดับการสแกน</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="flex max-h-56 flex-col gap-1.5 overflow-y-auto font-mono text-xs">
+              {events.slice(-12).map((e) => (
+                <li key={e.id} className="flex gap-2 break-words">
+                  <span className={e.level === 'error' ? 'shrink-0 text-destructive' : 'shrink-0 text-muted-foreground'}>
+                    {e.level === 'error' ? '✖' : '·'}
+                  </span>
+                  <span className={e.level === 'error' ? 'text-destructive' : 'text-muted-foreground'}>{e.message}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <section className="flex min-w-0 flex-col gap-4">
         <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">สิ่งที่พบ</h2>
         <Tabs defaultValue="all">
@@ -318,8 +356,14 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
                           <EmptyMedia variant="icon">
                             <FileCode2 />
                           </EmptyMedia>
-                          <EmptyTitle>ไม่พบข้อพบในหมวดนี้</EmptyTitle>
-                          <EmptyDescription>หมวด {c.label} ไม่มีรายการที่ต้องแก้ไข</EmptyDescription>
+                          <EmptyTitle>
+                            {stats ? 'ไม่พบข้อพบในหมวดนี้' : 'ยังไม่มีผลการสแกน'}
+                          </EmptyTitle>
+                          <EmptyDescription>
+                            {stats
+                              ? `หมวด ${c.label} ไม่มีรายการที่ต้องแก้ไข${scan.status === 'completed' ? ' — การสแกนเสร็จสมบูรณ์' : ''}`
+                              : 'การสแกนยังไม่เสร็จหรือไม่สำเร็จ ดูรายละเอียดด้านบน'}
+                          </EmptyDescription>
                         </EmptyHeader>
                       </Empty>
                     </CardContent>

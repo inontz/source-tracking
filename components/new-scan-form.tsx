@@ -147,13 +147,13 @@ export function NewScanForm() {
                   <Skeleton className="h-8 w-full" />
                   <Skeleton className="h-3 w-2/3" />
                 </Field>
-              ) : groups.length > 0 ? (
+              ) : (
                 <Field>
-                  <FieldLabel htmlFor="repoPicker">Repository ที่เชื่อมไว้</FieldLabel>
+                  <FieldLabel htmlFor="repoPicker">Repository</FieldLabel>
                   <Combobox
                     items={groups}
-                    value={selectedName}
                     itemToStringValue={(item: any) => (typeof item === 'string' ? item : item?.value ?? '')}
+                    onInputValueChange={(value) => setRepoUrl(value.trim())}
                     onValueChange={(value) => {
                       const found = repos.find((r) => r.fullName === value)
                       if (found) setRepoUrl(found.url)
@@ -161,11 +161,12 @@ export function NewScanForm() {
                   >
                     <ComboboxInput
                       id="repoPicker"
-                      placeholder="ค้นหา repository…"
+                      placeholder="เลือก repository หรือวาง URL เช่น https://gitlab.com/group/repo"
                       autoComplete="off"
+                      spellCheck={false}
                     />
                     <ComboboxContent>
-                      <ComboboxEmpty>ไม่พบ repository</ComboboxEmpty>
+                      <ComboboxEmpty>ไม่พบในรายการ — ใช้ URL ที่พิมพ์ได้เลย</ComboboxEmpty>
                       <ComboboxList>
                         {(group) => (
                           <ComboboxGroup key={group.value} items={group.items}>
@@ -180,26 +181,11 @@ export function NewScanForm() {
                       </ComboboxList>
                     </ComboboxContent>
                   </Combobox>
-                  <FieldDescription>แบ่งตาม provider ที่บัญชีที่เชื่อมไว้เข้าถึงได้</FieldDescription>
+                  <FieldDescription>
+                    เลือกจากบัญชีที่เชื่อมไว้ (แบ่งตาม provider) หรือพิมพ์ URL ของ GitHub/GitLab/self-hosted ได้เลย
+                  </FieldDescription>
                 </Field>
-              ) : null}
-
-              <Field>
-                <FieldLabel htmlFor="repoUrl">หรือวาง Repository URL</FieldLabel>
-                <InputGroup>
-                  <InputGroupInput
-                    id="repoUrl"
-                    type="url"
-                    required
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="https://github.com/owner/repo หรือ https://gitlab.com/group/repo"
-                    value={repoUrl}
-                    onChange={(e) => setRepoUrl(e.target.value)}
-                  />
-                </InputGroup>
-                <FieldDescription>รองรับ GitHub, GitLab และ self-hosted (subgroup ได้)</FieldDescription>
-              </Field>
+              )}
 
               <Field>
                 <FieldLabel htmlFor="ref">
