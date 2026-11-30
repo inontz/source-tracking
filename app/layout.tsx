@@ -1,9 +1,13 @@
 import type { Metadata, Viewport } from 'next'
-import { IBM_Plex_Sans_Thai, JetBrains_Mono } from 'next/font/google'
+import { IBM_Plex_Sans_Thai, JetBrains_Mono, Outfit, Oxanium, Inter } from 'next/font/google'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import './globals.css'
+
+const oxaniumHeading = Oxanium({subsets:['latin'],variable:'--font-heading'});
+
+const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
 const plexThai = IBM_Plex_Sans_Thai({
   subsets: ['thai', 'latin'],
@@ -32,7 +36,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="th" className={cn('dark bg-background', plexThai.variable, jetbrainsMono.variable)}>
+    <html lang="th" className={cn('dark bg-background', plexThai.variable, jetbrainsMono.variable, "font-sans", inter.variable, oxaniumHeading.variable)}>
       <body className="font-sans antialiased">
         <TooltipProvider>{children}</TooltipProvider>
         <Toaster theme="dark" position="bottom-right" />
