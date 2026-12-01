@@ -19,6 +19,7 @@ import {
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/lib/api-client'
 import { cn } from '@/lib/utils'
@@ -37,8 +38,8 @@ const CATEGORIES = [
 const STATUS_LABEL: Record<string, string> = {
   queued: 'รอคิว', running: 'กำลังสแกน', completed: 'สแกนเสร็จ', failed: 'ล้มเหลว', cancelled: 'ยกเลิก',
 }
-const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  queued: 'secondary', running: 'default', completed: 'default', failed: 'destructive', cancelled: 'outline',
+const STATUS_TONE: Record<string, StatusTone> = {
+  queued: 'neutral', running: 'info', completed: 'success', failed: 'danger', cancelled: 'neutral',
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -203,9 +204,13 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
             <Badge variant="secondary">{scan.provider}</Badge>
             {scan.commit_sha ? <Badge variant="outline" className="font-mono">{scan.commit_sha.slice(0, 7)}</Badge> : null}
             <Badge variant="outline" className="font-mono">{scan.options?.mode || 'standard'}</Badge>
-            <Badge variant={STATUS_VARIANT[scan.status] || 'outline'}>
+            <StatusBadge
+              tone={STATUS_TONE[scan.status] || 'neutral'}
+              dot
+              live={scan.status === 'running'}
+            >
               {STATUS_LABEL[scan.status] || scan.status}
-            </Badge>
+            </StatusBadge>
             <span>สแกน {timeAgo(scan.finished_at || scan.created_at)}</span>
           </div>
         </div>
@@ -258,7 +263,7 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
             <CardContent className="flex flex-col gap-3 px-5 py-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="font-mono uppercase tracking-widest">Findings</span>
-                <span className="font-mono tabular-nums">{findings.length}</span>
+                <StatusBadge tone="neutral" count={findings.length} />
               </div>
               <SeverityBar counts={counts} />
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">

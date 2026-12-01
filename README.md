@@ -29,6 +29,7 @@
 - **Next.js 15** (App Router, React 19) — UI และ API routes อยู่ในโปรเจกต์เดียว
 - **Bun** — runtime, package manager และตัวรัน production
 - **shadcn/ui (Base UI) + Tailwind CSS 4** — คอมโพเนนต์ UI ใช้ preset `b3lEPbc7F` (`base-lyra`, `taupe`, `remixicon`, `jetbrains-mono`)
+- **StatusBadge** — port มาจาก Badge ของ [Confluence UI / Affect UI](https://confluence-ui.vercel.app/components/badge) (MIT) ปรับสีให้ใช้ token ของธีมนี้
 - **node:sqlite** — ฐานข้อมูลในตัว ไม่ต้องมี service แยก
 
 ### สิ่งที่ต้องมี
