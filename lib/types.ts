@@ -84,6 +84,18 @@ export type DashboardData = {
   trend: { id: string; name: string; score: number; finished_at: string }[];
 };
 
+export type RunnerSettings = {
+  dockerHost: string
+  dockerBin: string
+  maxConcurrentScans: number
+}
+
+export type RunnerResponse = {
+  settings: RunnerSettings
+  defaults: RunnerSettings
+  docker: { ok: boolean; host: string; version: string | null; error: string | null }
+}
+
 export type HealthResponse = {
   ok: boolean;
   docker: { ok: boolean; host: string; version: string | null; error: string | null };
@@ -98,6 +110,25 @@ export type SessionUser = {
   email: string;
   image?: string | null;
 };
+
+export type CredentialKind = 'oauth' | 'token' | 'password' | 'custom'
+export type CredentialProvider = 'gitlab' | 'github' | 'custom'
+
+export type Credential = {
+  id: string
+  name: string
+  kind: CredentialKind
+  provider: CredentialProvider
+  base_url: string
+  username: string | null
+  client_id: string | null
+  headers: string | null
+  hasToken: boolean
+  hasClientSecret: boolean
+  headerKeys: string[]
+  created_at: string
+  updated_at: string
+}
 
 /** A repository listed for the signed-in user by /api/repos. */
 export type RepoItem = {
@@ -129,6 +160,7 @@ export type RepoCheck = {
   };
   ready: boolean;
   needsAuth: boolean;
+  credential?: { id: string; name: string; baseUrl: string } | null;
   /** OAuth option derived from the repo host when OAuth login was not used. */
   oauth: {
     provider: 'github' | 'gitlab';

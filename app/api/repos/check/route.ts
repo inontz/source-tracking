@@ -3,6 +3,7 @@ import { parseRepoUrl, InvalidRepoError } from '@/lib/repo';
 import { validateToken } from '@/lib/auth';
 import { getAuth, getAccountToken, listAccounts } from '@/lib/better-auth';
 import { getSessionConnection, freshAccessToken } from '@/lib/connections';
+import { findCredentialForUrl, credentialToken } from '@/lib/credentials';
 import { sessionId } from '@/lib/session';
 import { config } from '@/lib/config';
 import { providerDef } from '@/lib/oauth';
@@ -43,6 +44,16 @@ export async function POST(request: Request) {
 
   let token = manual;
   let source = manual ? 'token' : 'none';
+  const matchedCredential = manual ? null : findCredentialForUrl(repo.webUrl);
+  const credentialName = matchedCredential?.name || '';
+
+  if (!token && matchedCredential) {
+    const stored = credentialToken(matchedCredential);
+    if (stored) {
+      token = stored;
+      source = 'credential';
+    }
+  }
 
   if (!token) {
     const authSession = await getAuth().api.getSession({ headers: request.headers }).catch(() => null);
@@ -120,6 +131,7 @@ export async function POST(request: Request) {
   const authLabel: Record<string, string> = {
     none: 'ไม่มีการยืนยันตัวตน', token: 'Personal Access Token', login: 'บัญชีที่เข้าสู่ระบบ',
     oauth: 'OAuth ที่เชื่อมไว้', server: 'token ของเซิร์ฟเวอร์',
+    credential: credentialName ? `credential "${credentialName}"` : 'credential ที่บันทึกไว้',
   };
   const authentication: RepoCheck['checks']['authentication'] = {
     status: canRead && token ? 'pass' : canRead ? 'pass' : status === 404 && !token ? 'warn' : 'fail',
@@ -146,6 +158,9 @@ export async function POST(request: Request) {
     checks: { reachable, authentication, permission, visibility: visibilityCheck },
     ready: canRead,
     needsAuth: !canRead && (source === 'none' || status === 401),
+    credential: matchedCredential
+      ? { id: matchedCredential.id, name: matchedCredential.name, baseUrl: matchedCredential.base_url }
+      : null,
     oauth: oauth.configured ? oauth : null,
   } satisfies RepoCheck);
 }

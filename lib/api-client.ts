@@ -1,5 +1,6 @@
 import type {
   Scan, DashboardData, ConnectionsResponse, HealthResponse, Finding, Stats, RepoItem, RepoCheck,
+  Credential, RunnerResponse,
 } from './types';
 
 async function get<T>(path: string): Promise<T> {
@@ -51,6 +52,17 @@ export const api = {
   ),
   checkRepo: (body: { repoUrl: string; token?: string }) =>
     send<RepoCheck>('/api/repos/check', 'POST', body),
+
+  credentials: () => get<{ credentials: Credential[] }>('/api/credentials'),
+  createCredential: (body: Record<string, unknown>) =>
+    send<{ credential: Credential }>('/api/credentials', 'POST', body),
+  updateCredential: (id: string, body: Record<string, unknown>) =>
+    send<{ credential: Credential }>(`/api/credentials/${id}`, 'PATCH', body),
+  deleteCredential: (id: string) => send<{ ok: boolean }>(`/api/credentials/${id}`, 'DELETE'),
+
+  runner: () => get<RunnerResponse>('/api/runner'),
+  saveRunner: (body: Record<string, unknown>) =>
+    send<RunnerResponse>('/api/runner', 'PUT', body),
 
   connections: () => get<ConnectionsResponse>('/api/connections'),
   disconnect: (provider: string) => send<{ ok: boolean }>(`/api/connections?provider=${provider}`, 'DELETE'),

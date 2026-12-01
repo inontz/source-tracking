@@ -1,9 +1,11 @@
 import 'server-only'
 import { headers } from 'next/headers'
 import { getAuth } from '@/lib/better-auth'
+import { devBypassEnabled, devBypassSession } from '@/lib/dev-auth'
 
 /** Server-side session lookup used by pages and server actions. */
 export async function getSession() {
+  if (devBypassEnabled) return devBypassSession() as any
   return getAuth().api.getSession({ headers: await headers() })
 }
 

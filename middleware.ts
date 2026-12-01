@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSessionCookie } from 'better-auth/cookies';
 
-const PROTECTED = ['/dashboard', '/new', '/scans', '/scan'];
+const PROTECTED = ['/dashboard', '/new', '/scans', '/scan', '/credentials', '/settings'];
 
 /**
  * Route gating. `getSessionCookie` only checks for the cookie's presence — it
@@ -10,7 +10,9 @@ const PROTECTED = ['/dashboard', '/new', '/scans', '/scan'];
  */
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const signedIn = Boolean(getSessionCookie(request));
+  // Dev-only UI review bypass (AUTH_BYPASS=1). Never active in production.
+  const bypass = process.env.NODE_ENV !== 'production' && process.env.AUTH_BYPASS === '1';
+  const signedIn = bypass || Boolean(getSessionCookie(request));
 
   if (!signedIn && PROTECTED.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return NextResponse.redirect(new URL('/', request.url));

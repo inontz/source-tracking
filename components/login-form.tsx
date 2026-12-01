@@ -2,14 +2,18 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { GitlabIcon } from '@/components/brand'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
-import { Spinner } from '@/components/ui/spinner'
+import {
+  Card as ConfluenceCard, CardContent, CardHeader,
+} from '@/components/ui/confluence/card'
+import { Badge } from '@/components/ui/confluence/badge'
+import { Button } from '@/components/ui/confluence/button'
+import { FormField } from '@/components/ui/confluence/form-field'
+import {
+  InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput,
+} from '@/components/ui/input-group'
 import { authClient } from '@/lib/auth-client'
 
 export function LoginForm({ gitlabEnabled }: { gitlabEnabled: boolean }) {
@@ -22,11 +26,7 @@ export function LoginForm({ gitlabEnabled }: { gitlabEnabled: boolean }) {
   async function handlePasswordSignIn(event: React.FormEvent) {
     event.preventDefault()
     setPending('password')
-    const { error } = await authClient.signIn.email({
-      email,
-      password,
-      callbackURL: '/dashboard',
-    })
+    const { error } = await authClient.signIn.email({ email, password, callbackURL: '/dashboard' })
     if (error) {
       setPending(null)
       toast.error(error.message || 'เข้าสู่ระบบไม่สำเร็จ')
@@ -38,10 +38,7 @@ export function LoginForm({ gitlabEnabled }: { gitlabEnabled: boolean }) {
 
   async function handleGitlabSignIn() {
     setPending('gitlab')
-    const { error } = await authClient.signIn.social({
-      provider: 'gitlab',
-      callbackURL: '/dashboard',
-    })
+    const { error } = await authClient.signIn.social({ provider: 'gitlab', callbackURL: '/dashboard' })
     if (error) {
       setPending(null)
       toast.error('เชื่อมต่อ GitLab ไม่สำเร็จ กรุณาลองใหม่')
@@ -49,22 +46,17 @@ export function LoginForm({ gitlabEnabled }: { gitlabEnabled: boolean }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
-          เข้าสู่ระบบ
-        </CardTitle>
-        <CardDescription>ใช้บัญชีผู้ใช้หรือเชื่อมต่อ GitLab เพื่อเริ่มสแกน repository</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
+    <ConfluenceCard>
+      <CardHeader title="เข้าสู่ระบบ" description="ใช้บัญชีผู้ใช้หรือเชื่อมต่อ GitLab เพื่อเริ่มสแกน repository" />
+      <CardContent className="flex flex-col gap-5">
         <form onSubmit={handlePasswordSignIn} className="flex flex-col gap-4">
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="email">อีเมล</FieldLabel>
+          <FormField label="อีเมล" htmlFor="email" required>
+            {(control) => {
+              const { labelId: _labelId, ...inputProps } = control
+              return (
               <InputGroup>
                 <InputGroupInput
-                  id="email"
+                  {...inputProps}
                   type="email"
                   required
                   autoComplete="username"
@@ -73,12 +65,17 @@ export function LoginForm({ gitlabEnabled }: { gitlabEnabled: boolean }) {
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </InputGroup>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="password">รหัสผ่าน</FieldLabel>
+              )
+            }}
+          </FormField>
+
+          <FormField label="รหัสผ่าน" htmlFor="password" required>
+            {(control) => {
+              const { labelId: _labelId, ...inputProps } = control
+              return (
               <InputGroup>
                 <InputGroupInput
-                  id="password"
+                  {...inputProps}
                   type={showPassword ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
@@ -97,10 +94,11 @@ export function LoginForm({ gitlabEnabled }: { gitlabEnabled: boolean }) {
                   </InputGroupButton>
                 </InputGroupAddon>
               </InputGroup>
-            </Field>
-          </FieldGroup>
-          <Button type="submit" disabled={pending !== null} className="w-full">
-            {pending === 'password' ? <Spinner data-icon="inline-start" /> : null}
+              )
+            }}
+          </FormField>
+
+          <Button type="submit" variant="primary" loading={pending === 'password'} className="w-full">
             เข้าสู่ระบบ
           </Button>
         </form>
@@ -114,21 +112,21 @@ export function LoginForm({ gitlabEnabled }: { gitlabEnabled: boolean }) {
             </div>
             <Button
               type="button"
-              variant="outline"
-              disabled={pending !== null}
+              variant="secondary"
+              loading={pending === 'gitlab'}
               onClick={handleGitlabSignIn}
+              icon={<GitlabIcon />}
               className="w-full"
             >
-              {pending === 'gitlab' ? <Spinner data-icon="inline-start" /> : <GitlabIcon data-icon="inline-start" aria-hidden="true" />}
               เข้าสู่ระบบด้วย GitLab
             </Button>
           </div>
         ) : null}
 
-        <FieldDescription className="rounded-md border border-dashed p-3 text-center font-mono text-xs">
-          บัญชีทดลอง: demo@source.local / demo12345
-        </FieldDescription>
+        <div className="flex justify-center">
+          <Badge tone="neutral" size="md">บัญชีทดลอง: demo@source.local / demo12345</Badge>
+        </div>
       </CardContent>
-    </Card>
+    </ConfluenceCard>
   )
 }

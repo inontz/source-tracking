@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge, type BadgeTone } from '@/components/ui/confluence/badge'
 import { cn } from '@/lib/utils'
 import type { Severity } from '@/lib/types'
 
@@ -8,6 +8,14 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
   medium: 'Medium',
   low: 'Low',
   unknown: 'Unknown',
+}
+
+const SEVERITY_TONE: Record<Severity, BadgeTone> = {
+  critical: 'danger',
+  high: 'warning',
+  medium: 'info',
+  low: 'neutral',
+  unknown: 'neutral',
 }
 
 const BAR_STYLE: Record<Severity, string> = {
@@ -21,7 +29,7 @@ const BAR_STYLE: Record<Severity, string> = {
 export function SeverityBadge({ severity, className }: { severity: string; className?: string }) {
   const s = (severity in SEVERITY_LABEL ? severity : 'low') as Severity
   return (
-    <Badge variant={s} className={cn('w-16 justify-center font-mono text-[11px] uppercase tracking-wider', className)}>
+    <Badge tone={SEVERITY_TONE[s]} dot className={cn('w-16 justify-center font-mono uppercase tracking-wider', className)}>
       {SEVERITY_LABEL[s]}
     </Badge>
   )

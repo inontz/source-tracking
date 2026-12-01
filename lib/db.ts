@@ -177,6 +177,29 @@ CREATE TABLE IF NOT EXISTS "verification" (
   updatedAt DATE NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Editable runtime settings (currently the Runner section).
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- Git credentials managed from the Credentials page. Secrets are encrypted.
+CREATE TABLE IF NOT EXISTS credentials (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'token',
+  provider TEXT NOT NULL DEFAULT 'custom',
+  base_url TEXT NOT NULL,
+  username TEXT,
+  token TEXT,
+  client_id TEXT,
+  client_secret TEXT,
+  headers TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS session_connections (
   session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
   provider TEXT NOT NULL,

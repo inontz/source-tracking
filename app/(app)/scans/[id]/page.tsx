@@ -10,16 +10,15 @@ import {
   Accordion, AccordionContent, AccordionItem, AccordionTrigger,
 } from '@/components/ui/accordion'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
+import { Badge, type BadgeTone } from '@/components/ui/confluence/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription,
-} from '@/components/ui/empty'
+import { Card, CardContent, CardHeader } from '@/components/ui/confluence/card'
+import { ChangeSummary } from '@/components/ui/confluence/change-summary'
+import { EmptyState } from '@/components/ui/confluence/empty-state'
+import { ProgressTracker } from '@/components/ui/confluence/progress-tracker'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { StatusBadge, type StatusTone } from '@/components/ui/status-badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/lib/api-client'
 import { cn } from '@/lib/utils'
@@ -38,7 +37,7 @@ const CATEGORIES = [
 const STATUS_LABEL: Record<string, string> = {
   queued: 'รอคิว', running: 'กำลังสแกน', completed: 'สแกนเสร็จ', failed: 'ล้มเหลว', cancelled: 'ยกเลิก',
 }
-const STATUS_TONE: Record<string, StatusTone> = {
+const STATUS_TONE: Record<string, BadgeTone> = {
   queued: 'neutral', running: 'info', completed: 'success', failed: 'danger', cancelled: 'neutral',
 }
 
@@ -201,16 +200,16 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
             <ExternalLink className="size-3" aria-hidden="true" />
           </a>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <Badge variant="secondary">{scan.provider}</Badge>
-            {scan.commit_sha ? <Badge variant="outline" className="font-mono">{scan.commit_sha.slice(0, 7)}</Badge> : null}
-            <Badge variant="outline" className="font-mono">{scan.options?.mode || 'standard'}</Badge>
-            <StatusBadge
+            <Badge tone="neutral">{scan.provider}</Badge>
+            {scan.commit_sha ? <Badge tone="neutral" className="font-mono">{scan.commit_sha.slice(0, 7)}</Badge> : null}
+            <Badge tone="neutral" className="font-mono">{scan.options?.mode || 'standard'}</Badge>
+            <Badge
               tone={STATUS_TONE[scan.status] || 'neutral'}
               dot
               live={scan.status === 'running'}
             >
               {STATUS_LABEL[scan.status] || scan.status}
-            </StatusBadge>
+            </Badge>
             <span>สแกน {timeAgo(scan.finished_at || scan.created_at)}</span>
           </div>
         </div>
@@ -224,11 +223,11 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
 
         {active ? (
           <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+            <CardHeader>
+              <span className="flex items-center gap-2 text-sm font-medium">
                 <Spinner className="size-4" />
                 กำลังสแกน · {STAGE_LABELS[scan.stage || ''] || scan.stage || 'เริ่มต้น'}
-              </CardTitle>
+              </span>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <div className="flex items-center gap-3">
@@ -263,17 +262,19 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
             <CardContent className="flex flex-col gap-3 px-5 py-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="font-mono uppercase tracking-widest">Findings</span>
-                <StatusBadge tone="neutral" count={findings.length} />
+                <Badge tone="neutral" count={findings.length} />
               </div>
               <SeverityBar counts={counts} />
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                {(['critical', 'high', 'medium', 'low'] as const).map((s) => (
-                  <span key={s} className="flex items-center gap-1.5">
-                    <SeverityBadge severity={s} />
-                    <span className="font-mono tabular-nums">{counts[s]}</span>
-                  </span>
-                ))}
-              </div>
+              <ChangeSummary
+                title="Findings by severity"
+                period={`${findings.length} total`}
+                changes={[
+                  { label: 'Critical', change: `${counts.critical}`, tone: counts.critical ? 'bad' : 'neutral' },
+                  { label: 'High', change: `${counts.high}`, tone: counts.high ? 'bad' : 'neutral' },
+                  { label: 'Medium', change: `${counts.medium}`, tone: 'neutral' },
+                  { label: 'Low', change: `${counts.low}`, tone: 'neutral' },
+                ]}
+              />
             </CardContent>
           </Card>
         </div>
@@ -281,9 +282,7 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
 
       {repo ? (
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Repository</CardTitle>
-          </CardHeader>
+          <CardHeader title="Repository" />
           <CardContent className="flex flex-col gap-4">
             {languages.length > 0 ? (
               <div className="flex flex-col gap-2">
@@ -302,17 +301,17 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
             {runtimes.length > 0 || tooling.length > 0 || manifests.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {runtimes.map((r) => (
-                  <Badge key={r.name} variant="secondary" className="font-mono">
+                  <Badge key={r.name} tone="info" className="font-mono">
                     {r.name} {r.version}
                   </Badge>
                 ))}
                 {tooling.slice(0, 4).map((t) => (
-                  <Badge key={t.name} variant="outline" className="font-mono text-muted-foreground">
+                  <Badge key={t.name} tone="neutral" className="font-mono">
                     {t.name}{t.version ? ` ${t.version}` : ''}
                   </Badge>
                 ))}
                 {manifests.map((m) => (
-                  <Badge key={m} variant="outline" className="border-dashed font-mono text-muted-foreground">
+                  <Badge key={m} tone="neutral" className="font-mono">
                     {m}
                   </Badge>
                 ))}
@@ -324,10 +323,20 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
 
       {events.length > 0 && !active ? (
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="font-mono text-xs uppercase tracking-widest text-muted-foreground">ลำดับการสแกน</CardTitle>
-          </CardHeader>
+          <CardHeader title="ลำดับการสแกน" />
           <CardContent>
+            {scan.stages && scan.stages.length > 0 ? (
+              <div className="mb-4 border-b pb-4">
+                <ProgressTracker
+                  title="ขั้นตอนการสแกน"
+                  steps={scan.stages.map((stage) => ({
+                    id: stage.key,
+                    label: STAGE_LABELS[stage.key] || stage.key,
+                    done: stage.status === 'completed' || stage.status === 'skipped',
+                  }))}
+                />
+              </div>
+            ) : null}
             <ul className="flex max-h-56 flex-col gap-1.5 overflow-y-auto font-mono text-xs">
               {events.slice(-12).map((e) => (
                 <li key={e.id} className="flex gap-2 break-words">
@@ -345,7 +354,7 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
       <section className="flex min-w-0 flex-col gap-4">
         <h2 className="font-mono text-xs uppercase tracking-widest text-muted-foreground">สิ่งที่พบ</h2>
         <Tabs defaultValue="all">
-          <TabsList className="flex max-w-full flex-nowrap overflow-x-auto">
+          <TabsList className="flex h-9 max-w-full shrink-0 touch-pan-x flex-nowrap items-center overflow-x-auto overflow-y-hidden overscroll-x-contain">
             {CATEGORIES.map((c) => (
               <TabsTrigger key={c.value} value={c.value}>
                 {c.label}
@@ -361,24 +370,14 @@ export default function ScanReportPage({ params }: { params: Promise<{ id: strin
             return (
               <TabsContent key={c.value} value={c.value} className="mt-4">
                 {items.length === 0 ? (
-                  <Card className="border-dashed">
-                    <CardContent>
-                      <Empty>
-                        <EmptyHeader>
-                          <EmptyMedia variant="icon">
-                            <FileCode2 />
-                          </EmptyMedia>
-                          <EmptyTitle>
-                            {stats ? 'ไม่พบข้อพบในหมวดนี้' : 'ยังไม่มีผลการสแกน'}
-                          </EmptyTitle>
-                          <EmptyDescription>
-                            {stats
-                              ? `หมวด ${c.label} ไม่มีรายการที่ต้องแก้ไข${scan.status === 'completed' ? ' — การสแกนเสร็จสมบูรณ์' : ''}`
-                              : 'การสแกนยังไม่เสร็จหรือไม่สำเร็จ ดูรายละเอียดด้านบน'}
-                          </EmptyDescription>
-                        </EmptyHeader>
-                      </Empty>
-                    </CardContent>
+                  <Card>
+                    <EmptyState
+                      icon={<FileCode2 />}
+                      title={stats ? 'ไม่พบข้อพบในหมวดนี้' : 'ยังไม่มีผลการสแกน'}
+                      text={stats
+                        ? `หมวด ${c.label} ไม่มีรายการที่ต้องแก้ไข${scan.status === 'completed' ? ' — การสแกนเสร็จสมบูรณ์' : ''}`
+                        : 'การสแกนยังไม่เสร็จหรือไม่สำเร็จ ดูรายละเอียดด้านบน'}
+                    />
                   </Card>
                 ) : (
                   <Card>

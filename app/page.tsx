@@ -1,11 +1,11 @@
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import { LogIn } from 'lucide-react'
 import { Brand } from '@/components/brand'
 import { ScanTerminal } from '@/components/scan-terminal'
-import { Button } from '@/components/ui/button'
 import { Card as ConfluenceCard, CardHeader } from '@/components/ui/confluence/card'
+import { LinkButton } from '@/components/ui/confluence/link-button'
 import { getSession } from '@/lib/session'
+import { devBypassEnabled } from '@/lib/dev-auth'
 
 const STEPS = [
   {
@@ -24,16 +24,15 @@ const STEPS = [
 
 export default async function HomePage() {
   const session = await getSession()
-  if (session?.user) redirect('/dashboard')
+  if (session?.user && !devBypassEnabled) redirect('/dashboard')
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4">
         <Brand />
-        <Button render={<Link href="/login" />} nativeButton={false} size="sm">
-          <LogIn data-icon="inline-start" aria-hidden="true" />
+        <LinkButton href="/login" size="sm" icon={<LogIn />}>
           เข้าสู่ระบบ
-        </Button>
+        </LinkButton>
       </header>
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-12">

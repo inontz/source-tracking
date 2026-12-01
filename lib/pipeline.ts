@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, STAGES, type StageKey } from './config';
+import { getRunnerSettings } from './runner-settings';
 import { run, firstLine } from './exec';
 import { emit } from './bus';
 import { parseRepoUrl, isValidRef } from './repo';
@@ -42,7 +43,7 @@ export function enqueue(scanId: string): void {
 }
 
 function pump(): void {
-  while (state.active < config.maxConcurrentScans && state.queue.length > 0) {
+  while (state.active < getRunnerSettings().maxConcurrentScans && state.queue.length > 0) {
     const scanId = state.queue.shift() as string;
     state.active += 1;
     runPipeline(scanId)

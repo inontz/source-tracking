@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { run, firstLine, type RunResult } from './exec';
 import { config } from './config';
+import { getRunnerSettings } from './runner-settings';
 
 const IGNORE_DIRS = new Set([
   '.git', 'node_modules', 'vendor', 'dist', 'build', '.venv', 'venv',
@@ -51,22 +52,24 @@ export type DockerHealth = {
 
 /** Ask the Docker engine for its version; used by the health endpoint. */
 export async function dockerHealth(): Promise<DockerHealth> {
-  const res = await run(config.dockerBin, ['version', '--format', '{{.Server.Version}}'], {
+  const runner = getRunnerSettings();
+  const res = await run(runner.dockerBin, ['version', '--format', '{{.Server.Version}}'], {
     timeoutMs: 20000,
-    env: { DOCKER_HOST: config.dockerHost, DOCKER_CLI_HINTS: 'false' },
+    env: { DOCKER_HOST: runner.dockerHost, DOCKER_CLI_HINTS: 'false' },
   });
   const version = res.stdout.trim();
   return {
     ok: res.code === 0 && /^\d+\./.test(version),
-    host: config.dockerHost,
+    host: runner.dockerHost,
     version: version || null,
     error: res.code === 0 ? null : firstLine(res.stderr, 'docker unreachable'),
   };
 }
 
 export function dockerEnv(extra: Record<string, string> = {}): Record<string, string> {
+  const runner = getRunnerSettings();
   return {
-    DOCKER_HOST: config.dockerHost,
+    DOCKER_HOST: runner.dockerHost,
     DOCKER_CLI_HINTS: 'false',
     // Remote hosts reached over ssh:// may not ship buildx; the legacy
     // builder works there and streams plain progress without it.
@@ -85,7 +88,7 @@ export async function buildImage({
   signal?: AbortSignal;
 }): Promise<RunResult> {
   return run(
-    config.dockerBin,
+    getRunnerSettings().dockerBin,
     ['build', '--file', dockerfile, '--tag', tag, '.'],
     {
       cwd: contextDir,
@@ -104,7 +107,7 @@ export async function saveImage(
   signal?: AbortSignal,
 ): Promise<RunResult> {
   const res = await run(
-    config.dockerBin,
+    getRunnerSettings().dockerBin,
     ['save', '--output', outFile, tag],
     { timeoutMs: config.buildTimeoutMs, signal, env: dockerEnv() },
   );
@@ -113,7 +116,7 @@ export async function saveImage(
 }
 
 export async function removeImage(tag: string): Promise<void> {
-  await run(config.dockerBin, ['image', 'rm', '--force', tag], {
+  await run(getRunnerSettings().dockerBin, ['image', 'rm', '--force', tag], {
     timeoutMs: 60000,
     env: dockerEnv(),
   });

@@ -145,7 +145,30 @@ export async function getAccountToken(
   const expires = account.accessTokenExpiresAt
     ? new Date(account.accessTokenExpiresAt as unknown as string).getTime()
     : null;
-  if (expires && expires - 60_000 < Date.now()) return null;
+  if (expires && expires - 60_000 < Date.now()) {
+    if (!account.refreshToken) return null;
+    try {
+      const { refreshAccessToken } = await import('@/lib/oauth');
+      const token = await refreshAccessToken(
+        provider,
+        account.refreshToken as string,
+        defaultHost(provider),
+      );
+      await getKysely()
+        .updateTable('account')
+        .set({
+          accessToken: token.accessToken,
+          refreshToken: token.refreshToken || (account.refreshToken as string),
+          accessTokenExpiresAt: token.expiresAt as any,
+        })
+        .where('userId', '=', userId)
+        .where('providerId', '=', provider)
+        .execute();
+      return token.accessToken;
+    } catch {
+      return null;
+    }
+  }
 
   return account.accessToken as string;
 }

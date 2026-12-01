@@ -1,15 +1,15 @@
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { LoginForm } from '@/components/login-form'
 import { Brand } from '@/components/brand'
-import { Button } from '@/components/ui/button'
+import { LinkButton } from '@/components/ui/confluence/link-button'
 import { config } from '@/lib/config'
 import { getSession } from '@/lib/session'
+import { devBypassEnabled } from '@/lib/dev-auth'
 
 export default async function LoginPage() {
   const session = await getSession()
-  if (session?.user) redirect('/dashboard')
+  if (session?.user && !devBypassEnabled) redirect('/dashboard')
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -17,16 +17,9 @@ export default async function LoginPage() {
         <Brand />
       </header>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-4 py-12">
-        <Button
-          render={<Link href="/" />}
-          nativeButton={false}
-          variant="ghost"
-          size="sm"
-          className="-ml-2 w-fit gap-1.5 text-muted-foreground"
-        >
-          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+        <LinkButton href="/" variant="ghost" size="sm" icon={<ArrowLeft />} className="w-fit">
           กลับหน้าแรก
-        </Button>
+        </LinkButton>
         <LoginForm gitlabEnabled={Boolean(config.gitlabClientId && config.gitlabClientSecret)} />
       </main>
     </div>

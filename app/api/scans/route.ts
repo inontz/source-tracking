@@ -4,6 +4,7 @@ import { createScan, getScan, listScans, countScans } from '@/lib/store';
 import { enqueue } from '@/lib/pipeline';
 import { validateToken, storeScanToken } from '@/lib/auth';
 import { getSessionConnection } from '@/lib/connections';
+import { findCredentialForUrl, credentialToken } from '@/lib/credentials';
 import { sessionId } from '@/lib/session';
 import { config } from '@/lib/config';
 import { getAuth } from '@/lib/better-auth';
@@ -44,6 +45,10 @@ export async function POST(request: NextRequest) {
   if (tokenError) return NextResponse.json({ error: tokenError }, { status: 400 });
 
   const token = typeof body.token === 'string' && body.token.trim() ? body.token.trim() : null;
+  // No pasted token: reuse the credential whose base URL matches this repo.
+  const matchedCredential = token ? null : findCredentialForUrl(repo.webUrl);
+  const credentialTokenValue = matchedCredential ? credentialToken(matchedCredential) : null;
+  const effectiveToken = token || credentialTokenValue;
   const mode = ['quick', 'standard', 'full'].includes(body.mode) ? body.mode : 'standard';
 
   const options = {
@@ -70,13 +75,13 @@ export async function POST(request: NextRequest) {
     repo,
     ref: body.ref ?? null,
     options: options as any,
-    needsToken: Boolean(token) || hasOAuth || Boolean(envToken) || body.private === true,
+    needsToken: Boolean(effectiveToken) || hasOAuth || Boolean(envToken) || body.private === true,
     sessionId: sid,
     userId,
   });
 
   // The token is held in memory until the clone finishes; it is never persisted.
-  storeScanToken(scan.id, token);
+  storeScanToken(scan.id, effectiveToken);
   enqueue(scan.id);
 
   return NextResponse.json({ scan: getScan(scan.id) }, { status: 201 });

@@ -1,22 +1,14 @@
-import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { LinkButton } from '@/components/ui/confluence/link-button'
 import { NewScanForm } from '@/components/new-scan-form'
 
 export default async function NewScanPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         <div className="flex flex-col items-start gap-3">
-          <Button
-            render={<Link href="/dashboard" />}
-            nativeButton={false}
-            variant="ghost"
-            size="sm"
-            className="-ml-2 gap-1.5 text-muted-foreground"
-          >
-            <ArrowLeft aria-hidden="true" />
+          <LinkButton href="/dashboard" variant="ghost" size="sm" icon={<ArrowLeft />} className="-ml-2">
             กลับแดชบอร์ด
-          </Button>
+          </LinkButton>
           <h1 className="text-2xl font-semibold">สแกน repository ใหม่</h1>
           <p className="text-sm text-muted-foreground">
             วาง URL ของ GitHub หรือ GitLab แล้วเลือกความลึกของการตรวจสอบ

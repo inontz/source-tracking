@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, ListChecks, ScanSearch, ShieldHalf } from 'lucide-react'
+import { Box, KeyRound, LayoutDashboard, ListChecks, ScanSearch, ShieldHalf } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -25,6 +25,11 @@ const NAV = [
   { title: 'แดชบอร์ด', href: '/dashboard', icon: LayoutDashboard },
   { title: 'สแกนใหม่', href: '/new', icon: ScanSearch },
   { title: 'ประวัติการสแกน', href: '/scans', icon: ListChecks },
+]
+
+const SETTINGS = [
+  { title: 'Git', href: '/settings/git', icon: KeyRound },
+  { title: 'Runner', href: '/settings/runner', icon: Box },
 ]
 
 function isActive(pathname: string, href: string) {
@@ -73,6 +78,26 @@ export function AppSidebar({ user }: { user: SessionUser }) {
                     render={<Link href={item.href} onClick={closeOnMobile} />}
                     tooltip={item.title}
                     isActive={isActive(pathname, item.href)}
+                  >
+                    <item.icon />
+                    <span>{item.title}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Settings</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {SETTINGS.map((item) => (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton
+                    render={<Link href={item.href} onClick={closeOnMobile} />}
+                    tooltip={item.title}
+                    isActive={pathname.startsWith(item.href)}
                   >
                     <item.icon />
                     <span>{item.title}</span>

@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import { config } from './config';
+import { findOAuthCredential } from './credentials';
+import { decrypt } from './crypto';
 import type { Provider } from './repo';
 
 /**
@@ -44,6 +46,19 @@ function credentialsFor(
 ): { clientId: string; clientSecret: string; baseUrl?: string; source: 'env' | 'map' | 'none' } {
   const extra = config.oauthClients[host.toLowerCase()];
   if (extra) return { ...extra, source: 'map' };
+
+  // OAuth apps added from the Credentials page take priority for their host.
+  try {
+    const stored = findOAuthCredential(provider, host);
+    if (stored?.client_id && stored.client_secret) {
+      const secret = decrypt(stored.client_secret);
+      if (secret) {
+        return { clientId: stored.client_id, clientSecret: secret, baseUrl: stored.base_url, source: 'map' };
+      }
+    }
+  } catch {
+    // Credentials table may not exist yet during early boot.
+  }
 
   // When the visitor did not sign in with OAuth, the app can still offer a
   // "connect this instance" flow using the repo URL's host as the OAuth base
