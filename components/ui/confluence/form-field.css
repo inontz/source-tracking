@@ -1,0 +1,6 @@
+@reference "tailwindcss";
+
+/* The upstream Form Field is a single self-contained file: its styles and the
+   hint-to-error animation are injected from index.tsx via React's hoisted
+   <style href="ui-form-field" precedence="default">. This sibling file exists
+   only for the local registry route, which expects an index.css per item. */

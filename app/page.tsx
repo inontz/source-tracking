@@ -4,7 +4,7 @@ import { LogIn } from 'lucide-react'
 import { Brand } from '@/components/brand'
 import { ScanTerminal } from '@/components/scan-terminal'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card as ConfluenceCard, CardHeader } from '@/components/ui/confluence/card'
 import { getSession } from '@/lib/session'
 
 const STEPS = [
@@ -42,14 +42,9 @@ export default async function HomePage() {
             <h1 id="how-heading" className="text-2xl font-semibold tracking-tight">วิธีใช้</h1>
             <div className="flex flex-col gap-3">
               {STEPS.map((step) => (
-                <Card key={step.title}>
-                  <CardHeader className="pb-1">
-                    <CardTitle className="text-base">{step.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm leading-relaxed text-muted-foreground">{step.body}</p>
-                  </CardContent>
-                </Card>
+                <ConfluenceCard key={step.title}>
+                  <CardHeader title={step.title} description={step.body} />
+                </ConfluenceCard>
               ))}
             </div>
           </div>
